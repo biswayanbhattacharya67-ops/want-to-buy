@@ -147,6 +147,7 @@ $('all').onclick=()=>go('');
 $('rf').onsubmit=e=>{e.preventDefault();const name=$('rn').value.trim();if(name&&items[here])save(here,{...items[here],name});$('rdlg').close()};
 addEventListener('paste',e=>{const f=[...(e.clipboardData?e.clipboardData.files:[])].find(f=>f.type.startsWith('image/'));if(!f)return;e.preventDefault();
  const fresh=!$('dlg').open;if(fresh)openForm(null);if(setFile(f))$('msg').textContent=fresh?'Photo pasted. Add a name, then press the button.':'Photo pasted.'});
+$('fab').onclick=()=>openForm(null);$('close').onclick=()=>$('dlg').close();
 $('cf').onsubmit=e=>{e.preventDefault();const name=$('cn').value.trim();if(!name)return;
  $('cf').reset();$('dlg').close();save('c'+Date.now(),{name,cat:true,at:Date.now(),parent:here})};
 (async()=>{try{
