@@ -46,6 +46,8 @@ textarea{font:inherit;color:inherit;background:var(--soft);border:0;border-radiu
 .shops{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.shops a{margin:0;background:var(--soft);border-radius:99px;padding:4px 10px;font-size:12px;font-weight:700;text-decoration:none}
 #bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px}#q{flex:1;min-width:200px;max-width:360px;border-radius:99px;padding:12px 18px}#sort{border-radius:99px;padding:12px}#bar label{display:flex;gap:6px;align-items:center;color:var(--mut)}#bar label input{width:auto}
 #tops button.plus{align-items:center;justify-content:center;background:none;border:2px dashed var(--mut);color:var(--mut)}
+#drop{background:var(--soft);border:2px dashed var(--mut);border-radius:16px;min-height:110px;display:grid;place-items:center;text-align:center;cursor:pointer;padding:10px;color:var(--mut)}#drop:focus,#drop.on{border-color:var(--fg);color:var(--fg)}
+#pv{max-width:100%;max-height:200px;border-radius:10px;background:#fff}#pt small{display:block;font-weight:500}
 </style></head><body><main>
 <header><h1>Want to Buy</h1>
 <button type="button" id="all" aria-label="All items" title="All">▦</button><button class="add" id="fab" type="button">+ Add</button></header>
@@ -55,7 +57,7 @@ textarea{font:inherit;color:inherit;background:var(--soft);border:0;border-radiu
 
 <dialog id="dlg" aria-label="Add"><form id="f"><select class="w" id="cat" aria-label="Category"></select><input class="w" id="n" placeholder="What do you want?" required maxlength="200">
 <textarea class="w" id="l" rows="3" aria-label="Buy links" placeholder="Buy links (optional), one per line"></textarea><input id="p" type="number" min="0" step="any" placeholder="₹ Price">
-<label class="w">Photo (choose a file, or paste a copied image)<input id="i" type="file" accept="image/*"></label>
+<div class="w" id="drop" tabindex="0" role="button" aria-label="Photo: paste an image, or click to choose a file"><img id="pv" alt="" hidden><span id="pt">Paste an image here (Ctrl+V)<small>or click to choose a file</small></span></div><input id="i" type="file" accept="image/*" hidden>
 <button class="add w" id="add" disabled>Add</button></form><hr>
 <form id="cf" style="display:block"><div id="c"><input id="cn" placeholder="New category here" required maxlength="80"><button id="addc" disabled>+ Category</button></div></form>
 <p id="msg" role="status"></p><button type="button" id="del">Delete item</button><button type="button" id="close">Close</button></dialog>
@@ -117,14 +119,19 @@ async function shrink(file){
   const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(bmp,0,0,cv.width,cv.height);
   out=cv.toDataURL('image/jpeg',.7);size*=.75}while(out.length>60000);
  return out}
-let editing=null;
+let editing=null,pvUrl='';
+function preview(src,hint){if(pvUrl){URL.revokeObjectURL(pvUrl);pvUrl=''}$('pv').hidden=!src;if(src)$('pv').src=src;$('pt').hidden=!!src;$('drop').title=hint||''}
+function setFile(f){if(!f||!f.type.startsWith('image/'))return false;const t=new DataTransfer();t.items.add(f);$('i').files=t.files;pvUrl=URL.createObjectURL(f);$('pv').src=pvUrl;$('pv').hidden=false;$('pt').hidden=true;$('drop').title='Paste or click to replace';return true}
+$('drop').onclick=()=>$('i').click();$('i').onchange=()=>{const f=$('i').files[0];if(f)setFile(f)};
+$('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('i').click()}};
+
 $('q').oninput=$('sort').onchange=$('hide').onchange=()=>render();
 $('nf').onsubmit=e=>{e.preventDefault();const name=$('nn').value.trim();if(!name||$('addc').disabled)return;$('ndlg').close();save('c'+Date.now(),{name,cat:true,at:Date.now(),parent:newParent})};
 function openForm(id){
  editing=id;$('f').reset();$('msg').textContent='';const v=id?items[id]:null;
  const opts=[new Option('No category','')];
  (function walk(p,depth){if(depth>50)return;for(const [k,c] of kids(p)){opts.push(new Option('— '.repeat(depth)+c.name,k));walk(k,depth+1)}})('',0);
- $('cat').replaceChildren(...opts);$('cat').value=v?parentOf(v):here;
+ preview(v&&/^data:image\//.test(v.img)?v.img:'');$('cat').replaceChildren(...opts);$('cat').value=v?parentOf(v):here;
  if(v){$('n').value=v.name;$('l').value=linksOf(v).join('\n');$('p').value=v.price||''}
  $('add').textContent=v?'Save changes':'Add';$('cf').hidden=!!v;$('del').hidden=!v;$('del').textContent='Delete item';$('dlg').showModal()}
 $('f').onsubmit=async e=>{e.preventDefault();const name=$('n').value.trim();if(!name)return;
@@ -138,9 +145,8 @@ $('f').onsubmit=async e=>{e.preventDefault();const name=$('n').value.trim();if(!
 $('del').onclick=()=>{if($('del').textContent==='Delete item'){$('del').textContent='Tap again to delete';return}$('dlg').close();save(editing,null)};
 $('all').onclick=()=>go('');
 $('rf').onsubmit=e=>{e.preventDefault();const name=$('rn').value.trim();if(name&&items[here])save(here,{...items[here],name});$('rdlg').close()};
-addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(!f)return;e.preventDefault();
- const t=new DataTransfer();t.items.add(f);$('i').files=t.files;if(!$('dlg').open)openForm(null);$('msg').textContent='Photo pasted. Press the button to save.'});
-$('fab').onclick=()=>openForm(null);$('close').onclick=()=>$('dlg').close();
+addEventListener('paste',e=>{const f=[...(e.clipboardData?e.clipboardData.files:[])].find(f=>f.type.startsWith('image/'));if(!f)return;e.preventDefault();
+ const fresh=!$('dlg').open;if(fresh)openForm(null);if(setFile(f))$('msg').textContent=fresh?'Photo pasted. Add a name, then press the button.':'Photo pasted.'});
 $('cf').onsubmit=e=>{e.preventDefault();const name=$('cn').value.trim();if(!name)return;
  $('cf').reset();$('dlg').close();save('c'+Date.now(),{name,cat:true,at:Date.now(),parent:here})};
 (async()=>{try{
