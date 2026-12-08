@@ -88,7 +88,7 @@ li.obj .rz.se{right:-9px;bottom:-9px;background:#2f6fed;border-color:#fff}
 <span class="grp sep"><b>Board</b></span><button type="button" id="isp" title="Shortcut: hold Shift and drag anywhere on the board. Or click, then drag down or right to push everything after it away (drag up/left to close gaps)">⇳ Insert space</button><button type="button" id="bw">↔ Wider</button><button type="button" id="bh">↕ Taller</button>
 <span id="sel" hidden></span></div>
 <div id="wrap"><ul id="list"></ul></div><p id="s" role="status"></p>
-<p><small id="ver" style="color:var(--mut)">Version 16 · board with shapes and text</small></p>
+<p><small id="ver" style="color:var(--mut)">Version 17 · board with shapes and text</small></p>
 
 <dialog id="dlg" aria-label="Add"><form id="f"><select class="w" id="cat" aria-label="Category"></select><input class="w" id="n" placeholder="What do you want?" required maxlength="200">
 <textarea class="w" id="l" rows="3" aria-label="Buy links" placeholder="Buy links (optional), one per line"></textarea><input id="p" type="number" min="0" step="any" placeholder="₹ Price">
@@ -104,10 +104,18 @@ const $=i=>document.getElementById(i);let free=false;try{free=localStorage.getIt
 let curPlace={},curShown=[],dragging=null,curOrder=[],newParent='',items={},col=null,here='';
 function local(){try{items=JSON.parse(localStorage.getItem('wish'))||{}}catch(e){}$('s').textContent='Saved only in this browser.';ready()}
 function ready(){$('add').disabled=$('addc').disabled=false;render()}
-async function save(id,v){
- if(v)items[id]=v;else delete items[id];render();
- try{if(col){v?await col.doc(id).set(v):await col.doc(id).delete()}else localStorage.setItem('wish',JSON.stringify(items))}
- catch(e){$('s').textContent='Could not save that change.'}}
+const undoS=[],redoS=[];let lastT=0;
+function rec(ch){const now=Date.now(),before=ch.map(([id])=>[id,items[id]||null]),after=ch.map(([id,v])=>[id,v||null]);
+ if(undoS.length&&now-lastT<350){const e=undoS[undoS.length-1];for(const b of before)if(!e.before.some(x=>x[0]===b[0]))e.before.push(b);for(const a of after){const i=e.after.findIndex(x=>x[0]===a[0]);if(i<0)e.after.push(a);else e.after[i]=a}}
+ else{undoS.push({before,after});if(undoS.length>100)undoS.shift()}
+ lastT=now;redoS.length=0}
+async function persist(ch){try{if(col)await Promise.all(ch.map(([id,v])=>v?col.doc(id).set(v):col.doc(id).delete()));else localStorage.setItem('wish',JSON.stringify(items))}catch(e){$('s').textContent='Could not save that change.'}}
+function apply(ch){for(const [id,v] of ch){if(v)items[id]=v;else delete items[id]}render();return persist(ch)}
+async function save(id,v){rec([[id,v]]);return apply([[id,v]])}
+function undo(){const e=undoS.pop();if(!e)return;redoS.push(e);lastT=0;apply(e.before)}
+function redo(){const e=redoS.pop();if(!e)return;undoS.push(e);lastT=0;apply(e.after)}
+addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||$('dlg').open||e.target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+ const k=e.key.toLowerCase();if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();redo()}});
 const linksOf=v=>Array.isArray(v.links)?v.links:v.link?[v.link]:[];
 const parentOf=v=>v.parent&&items[v.parent]?v.parent:'';
 function inside(id,root){const seen=new Set();while(id&&!seen.has(id)){if(id===root)return true;seen.add(id);id=parentOf(items[id])}return !root}
@@ -239,7 +247,7 @@ function objNode(id,o){const li=el('li');li.className='obj'+(o.type==='text'?' t
 function lineEnd(e,li,id,side){e.preventDefault();e.stopPropagation();const o=items[id],L=$('list'),th=(o.rot||0)*Math.PI/180,cx=o.x+o.w/2,cy=o.y+o.h/2,hx=Math.cos(th)*o.w/2,hy=Math.sin(th)*o.w/2;
  const F=side==='a'?{x:cx+hx,y:cy+hy}:{x:cx-hx,y:cy-hy};let st={x:o.x,y:o.y,w:o.w,rot:o.rot||0};document.body.style.userSelect='none';
  const mv=ev=>{const R=L.getBoundingClientRect();let mx=ev.clientX-R.left,my=ev.clientY-R.top;
-  if(ev.shiftKey){const a=Math.round(Math.atan2(my-F.y,mx-F.x)/(Math.PI/12))*(Math.PI/12),d=Math.hypot(mx-F.x,my-F.y);mx=F.x+d*Math.cos(a);my=F.y+d*Math.sin(a)}
+  {let a=Math.atan2(my-F.y,mx-F.x);const d=Math.hypot(mx-F.x,my-F.y);if(ev.shiftKey)a=Math.round(a/(Math.PI/12))*(Math.PI/12);else{const q=Math.PI/2,n=Math.round(a/q)*q;if(Math.abs(a-n)<0.12)a=n}mx=F.x+d*Math.cos(a);my=F.y+d*Math.sin(a)}
   const len=Math.max(20,Math.hypot(mx-F.x,my-F.y)),ang=side==='b'?Math.atan2(my-F.y,mx-F.x):Math.atan2(F.y-my,F.x-mx),ncx=(F.x+mx)/2,ncy=(F.y+my)/2;
   st={x:Math.round(ncx-len/2),y:Math.round(ncy-o.h/2),w:Math.round(len),rot:Math.round(((ang*180/Math.PI)%360+360)%360*10)/10};
   Object.assign(li.style,{left:st.x+'px',top:st.y+'px',width:st.w+'px'});li.style.rotate=st.rot+'deg';growTo(Math.max(mx,F.x)+120,Math.max(my,F.y)+60)};
@@ -339,8 +347,7 @@ const mark=(n,z)=>{n.classList.remove('ob','oa','oi');n.classList.add(z==='befor
 function dragSrc(n,id,kind){n.draggable=true;n.querySelectorAll('a,img').forEach(x=>x.draggable=false);
  n.ondragstart=e=>{dragging={id,kind};e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move';setTimeout(()=>n.classList.add('drag'))};
  n.ondragend=()=>{dragging=null;clearDrag()}}
-async function saveMany(ch){for(const [id,v] of ch)items[id]=v;render();
- try{if(col)await Promise.all(ch.map(([id,v])=>col.doc(id).set(v)));else localStorage.setItem('wish',JSON.stringify(items))}catch(e){$('s').textContent='Could not save that change.'}}
+async function saveMany(ch){rec(ch);return apply(ch)}
 function reorderItems(d,t,after){const ids=curOrder.filter(i=>i!==d);ids.splice(ids.indexOf(t)+(after?1:0),0,d);
  $('sort').value='manual';saveMany(ids.map((id,n)=>[id,{...items[id],ord:n}]).filter(([id,v])=>items[id].ord!==v.ord))}
 function dropOnCat(d,t,z){
