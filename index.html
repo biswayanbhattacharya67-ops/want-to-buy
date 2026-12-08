@@ -74,6 +74,9 @@ li.obj.sel{outline:2px solid #2f6fed;outline-offset:3px}li.obj .rot,li.obj .rz{d
 li.obj .rz.se{right:-9px;bottom:-9px;background:#2f6fed;border-color:#fff}
 #gw,#gh{position:absolute;background:var(--soft);display:grid;place-items:center;color:var(--mut);z-index:4;user-select:none;touch-action:none}
 #gw{right:0;top:0;bottom:0;width:18px;cursor:ew-resize}#gh{left:0;right:0;bottom:0;height:18px;cursor:ns-resize}
+#isp.on{background:var(--lime);color:#111;box-shadow:0 0 0 2px #111}#wrap.space,#wrap.space *{cursor:crosshair!important}
+.spg{position:absolute;pointer-events:none;z-index:99998;border:0 dashed #2f6fed}.spg.v{left:0;right:0;border-top-width:2px}.spg.h{top:0;bottom:0;border-left-width:2px}
+.spt{position:absolute;z-index:99999;background:#2f6fed;color:#fff;font-size:12px;padding:3px 8px;border-radius:10px;pointer-events:none}
 </style></head><body><main>
 <header><h1>Want to Buy</h1>
 <button type="button" id="all" aria-label="All items" title="All">▦</button><button class="add" id="fab" type="button">+ Add</button></header>
@@ -81,10 +84,10 @@ li.obj .rz.se{right:-9px;bottom:-9px;background:#2f6fed;border-color:#fff}
 <nav class="row" id="tops" aria-label="Categories"></nav><nav class="row" id="subs" aria-label="Sub-categories"></nav><div id="tools"></div><div id="bar"><input id="q" type="search" placeholder="Search items" aria-label="Search items"><select id="sort" aria-label="Sort"><option value="manual">Manual order (drag)</option><option value="new">Newest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="name">Name</option></select><label><input type="checkbox" id="hide">Hide bought</label><button type="button" id="mode"></button><span id="hint">Drag cards and categories to rearrange</span></div>
 <div id="board" hidden><span class="grp"><b>Insert</b></span>
 <button type="button" data-add="text">T Text box</button><button type="button" data-add="rect">▭ Rectangle</button><button type="button" data-add="round">▢ Rounded</button><button type="button" data-add="ellipse">◯ Ellipse</button><button type="button" data-add="sticky">🗒 Sticky note</button><button type="button" data-add="line">╱ Line</button><button type="button" data-add="arrow">➜ Arrow</button>
-<span class="grp sep"><b>Board</b></span><button type="button" id="bw">↔ Wider</button><button type="button" id="bh">↕ Taller</button>
+<span class="grp sep"><b>Board</b></span><button type="button" id="isp" title="Click a point on the board, then drag down or right to push everything after it away (drag up/left to close gaps)">⇳ Insert space</button><button type="button" id="bw">↔ Wider</button><button type="button" id="bh">↕ Taller</button>
 <span id="sel" hidden></span></div>
 <div id="wrap"><ul id="list"></ul></div><p id="s" role="status"></p>
-<p><small id="ver" style="color:var(--mut)">Version 13 · board with shapes and text</small></p>
+<p><small id="ver" style="color:var(--mut)">Version 14 · board with shapes and text</small></p>
 
 <dialog id="dlg" aria-label="Add"><form id="f"><select class="w" id="cat" aria-label="Category"></select><input class="w" id="n" placeholder="What do you want?" required maxlength="200">
 <textarea class="w" id="l" rows="3" aria-label="Buy links" placeholder="Buy links (optional), one per line"></textarea><input id="p" type="number" min="0" step="any" placeholder="₹ Price">
@@ -136,7 +139,7 @@ function render(){
  const shown=a.filter(([,v])=>v.name.toLowerCase().includes(q)&&!($('hide').checked&&v.done)).sort(cmp);
  const plus=el('button','+ Category');plus.type='button';plus.className='plus';plus.onclick=()=>{newParent='';$('nn').value='';$('ndlg').showModal()};$('tops').append(plus);
  if(here){const sub=el('button','+ Sub-category');sub.type='button';sub.onclick=()=>{newParent=here;$('nn').value='';$('ndlg').showModal()};$('tools').prepend(sub)}
- $('list').className=free?'free':'';$('wrap').className=free?'free':'';$('board').hidden=!free;$('mode').textContent=free?'▦ Switch to grid':'✥ Switch to free layout';
+ $('list').className=free?'free':'';$('wrap').className=free?'free':'';$('board').hidden=!free;if(!free&&spaceMode)setSpace(false);$('mode').textContent=free?'▦ Switch to grid':'✥ Switch to free layout';
  $('hint').textContent=free?'Drag cards anywhere, resize from the corners, or drop one on a category':'Press and drag to rearrange, or drop one on a category';
  const pl=free?freePlace(shown):{};curPlace=pl;curShown=shown.map(x=>x[0]);if(!free){$('list').style.width='';$('list').style.minHeight=''}
  $('list').replaceChildren(...shown.map(([id,v])=>{
@@ -348,7 +351,26 @@ document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>addObj(b.datase
 $('bw').onclick=()=>setSize(here||'all',{w:$('list').offsetWidth+400});$('bh').onclick=()=>setSize(here||'all',{h:$('list').offsetHeight+400});
 $('wrap').addEventListener('pointerdown',e=>{if(e.target===$('list')||e.target===$('wrap'))select('')});
 addEventListener('keydown',e=>{if(!free||$('dlg').open||e.target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
- if(e.key==='Delete'&&selId){const id=selId;selId='';save(id,null)}else if(e.key==='Escape')select('')});
+ if(e.key==='Escape'&&spaceMode){setSpace(false);return}if(e.key==='Delete'&&selId){const id=selId;selId='';save(id,null)}else if(e.key==='Escape')select('')});
+let spaceMode=false;
+function setSpace(on){spaceMode=on;$('isp').classList.toggle('on',on);$('wrap').classList.toggle('space',on);if(on)select('')}
+$('wrap').addEventListener('pointerdown',e=>{if(!spaceMode||e.button||e.target.closest('#gw,#gh'))return;e.preventDefault();e.stopPropagation();
+ const L=$('list'),R=L.getBoundingClientRect(),px=e.clientX-R.left,py=e.clientY-R.top,key=here||'all';let axis='',d=0;
+ const gv=el('div'),gh=el('div'),tip=el('div');gv.className='spg v';gh.className='spg h';tip.className='spt';gv.style.top=py+'px';gh.style.left=px+'px';L.append(gv,gh,tip);
+ const mv=ev=>{const dx=ev.clientX-e.clientX,dy=ev.clientY-e.clientY;if(Math.hypot(dx,dy)<4){axis='';d=0;tip.textContent='';return}
+  axis=Math.abs(dy)>=Math.abs(dx)?'y':'x';d=Math.round(axis==='y'?dy:dx);
+  if(axis==='y'){gv.style.borderTopStyle='solid';gh.style.display='none';gv.style.display='block';gv.style.top=py+'px';tip.style.left=px+10+'px';tip.style.top=(py+Math.max(-30,Math.min(d,0))+(d>0?d:0)/1)+'px';gv.style.height='0';}
+  else{gh.style.display='block';gv.style.display='none';tip.style.left=(px+d+8)+'px';tip.style.top=py+10+'px'}
+  tip.textContent=(d>=0?'+':'')+d+'px '+(axis==='y'?'down':'right');
+  if(axis==='y'){const g2=gv;g2.style.top=(py+d)+'px'}else gh.style.left=(px+d)+'px'};
+ const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);gv.remove();gh.remove();tip.remove();
+  if(!axis||!d){return}const ch=[],P=axis==='y'?py:px;
+  for(const id of curShown){const it=items[id],p=(it.pos&&it.pos[key])||curPlace[id];if(!p||p[axis]<P)continue;ch.push([id,{...it,pos:{...(it.pos||{}),[key]:{...p,[axis]:Math.max(0,Math.round(p[axis]+d))}}}])}
+  for(const [id,o] of Object.entries(items))if(o.obj&&o.type!=='view'&&o.view===key&&o[axis]>=P)ch.push([id,{...o,[axis]:Math.max(0,Math.round(o[axis]+d))}]);
+  if(ch.length)saveMany(ch)};
+ addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)},true);
+$('isp').onclick=()=>setSpace(!spaceMode);
+
 $('all').dataset.id='';$('mode').onclick=()=>{free=!free;try{localStorage.setItem('wtbFree',free?'1':'0')}catch(e){}render()};
 $('q').oninput=$('sort').onchange=$('hide').onchange=()=>render();
 $('nf').onsubmit=e=>{e.preventDefault();const name=$('nn').value.trim();if(!name||$('addc').disabled)return;$('ndlg').close();save('c'+Date.now(),{name,cat:true,at:Date.now(),parent:newParent})};
