@@ -78,6 +78,7 @@ li.obj .rz.se{right:-9px;bottom:-9px;background:#2f6fed;border-color:#fff}
 .spg{position:absolute;pointer-events:none;z-index:99998;border:0 dashed #2f6fed}.spg.v{left:0;right:0;border-top-width:2px}.spg.h{top:0;bottom:0;border-left-width:2px}
 .spt{position:absolute;z-index:99999;background:#2f6fed;color:#fff;font-size:12px;padding:3px 8px;border-radius:10px;pointer-events:none}
 .ep{position:absolute;top:50%;margin-top:-8px;width:16px;height:16px;border-radius:50%;background:#2f6fed;border:2px solid #fff;cursor:crosshair;z-index:3;display:none}li.obj.sel .ep{display:block}.ep.a{left:-9px}.ep.b{right:-9px}
+.snp{position:absolute;width:18px;height:18px;border:3px solid #e8a400;border-radius:50%;pointer-events:none;z-index:99998}
 </style></head><body><main>
 <header><h1>Want to Buy</h1>
 <button type="button" id="all" aria-label="All items" title="All">▦</button><button class="add" id="fab" type="button">+ Add</button></header>
@@ -88,7 +89,7 @@ li.obj .rz.se{right:-9px;bottom:-9px;background:#2f6fed;border-color:#fff}
 <span class="grp sep"><b>Board</b></span><button type="button" id="isp" title="Shortcut: hold Shift and drag anywhere on the board. Or click, then drag down or right to push everything after it away (drag up/left to close gaps)">⇳ Insert space</button><button type="button" id="bw">↔ Wider</button><button type="button" id="bh">↕ Taller</button>
 <span id="sel" hidden></span></div>
 <div id="wrap"><ul id="list"></ul></div><p id="s" role="status"></p>
-<p><small id="ver" style="color:var(--mut)">Version 17 · board with shapes and text</small></p>
+<p><small id="ver" style="color:var(--mut)">Version 18 · board with shapes and text</small></p>
 
 <dialog id="dlg" aria-label="Add"><form id="f"><select class="w" id="cat" aria-label="Category"></select><input class="w" id="n" placeholder="What do you want?" required maxlength="200">
 <textarea class="w" id="l" rows="3" aria-label="Buy links" placeholder="Buy links (optional), one per line"></textarea><input id="p" type="number" min="0" step="any" placeholder="₹ Price">
@@ -244,14 +245,23 @@ function objNode(id,o){const li=el('li');li.className='obj'+(o.type==='text'?' t
  if(o.type==='line'||o.type==='arrow'){for(const sd of ['a','b']){const ep=el('span');ep.className='ep '+sd;ep.onpointerdown=e=>lineEnd(e,li,id,sd);li.append(ep)}}else{const rz=el('span');rz.className='rz se';rz.onpointerdown=e=>objResize(e,li,id);li.append(rz)}
  freeMove(li,id,true);return li}
 
+function lineEnds(o){const th=(o.rot||0)*Math.PI/180,cx=o.x+o.w/2,cy=o.y+o.h/2,hx=Math.cos(th)*o.w/2,hy=Math.sin(th)*o.w/2;return[{x:cx-hx,y:cy-hy},{x:cx+hx,y:cy+hy}]}
+function magnet(selfId,mx,my){const key=here||'all',R1=16,R2=10;let best=null,bd=1e9;
+ for(const [k,o] of Object.entries(items)){if(k===selfId||!o.obj||o.view!==key||(o.type!=='line'&&o.type!=='arrow'))continue;const [A,B]=lineEnds(o);
+  for(const P of [A,B]){const d=Math.hypot(mx-P.x,my-P.y);if(d<R1&&d<bd){bd=d;best={x:P.x,y:P.y}}}}
+ if(best)return best;
+ for(const [k,o] of Object.entries(items)){if(k===selfId||!o.obj||o.view!==key||(o.type!=='line'&&o.type!=='arrow'))continue;const [A,B]=lineEnds(o),dx=B.x-A.x,dy=B.y-A.y,l2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((mx-A.x)*dx+(my-A.y)*dy)/l2)),px=A.x+t*dx,py=A.y+t*dy,d=Math.hypot(mx-px,my-py);if(d<R2&&d<bd){bd=d;best={x:px,y:py}}}
+ return best}
 function lineEnd(e,li,id,side){e.preventDefault();e.stopPropagation();const o=items[id],L=$('list'),th=(o.rot||0)*Math.PI/180,cx=o.x+o.w/2,cy=o.y+o.h/2,hx=Math.cos(th)*o.w/2,hy=Math.sin(th)*o.w/2;
- const F=side==='a'?{x:cx+hx,y:cy+hy}:{x:cx-hx,y:cy-hy};let st={x:o.x,y:o.y,w:o.w,rot:o.rot||0};document.body.style.userSelect='none';
+ const F=side==='a'?{x:cx+hx,y:cy+hy}:{x:cx-hx,y:cy-hy};let st={x:o.x,y:o.y,w:o.w,rot:o.rot||0};document.body.style.userSelect='none';const snp=el('div');snp.className='snp';snp.style.display='none';L.append(snp);
  const mv=ev=>{const R=L.getBoundingClientRect();let mx=ev.clientX-R.left,my=ev.clientY-R.top;
-  {let a=Math.atan2(my-F.y,mx-F.x);const d=Math.hypot(mx-F.x,my-F.y);if(ev.shiftKey)a=Math.round(a/(Math.PI/12))*(Math.PI/12);else{const q=Math.PI/2,n=Math.round(a/q)*q;if(Math.abs(a-n)<0.12)a=n}mx=F.x+d*Math.cos(a);my=F.y+d*Math.sin(a)}
+  const mg=magnet(id,mx,my);snp.style.display=mg?'block':'none';
+  if(mg){mx=mg.x;my=mg.y;snp.style.left=mx-9+'px';snp.style.top=my-9+'px'}
+  else{let a=Math.atan2(my-F.y,mx-F.x);const d=Math.hypot(mx-F.x,my-F.y);if(ev.shiftKey)a=Math.round(a/(Math.PI/12))*(Math.PI/12);else{const q=Math.PI/2,n=Math.round(a/q)*q;if(Math.abs(a-n)<0.12)a=n}mx=F.x+d*Math.cos(a);my=F.y+d*Math.sin(a)}
   const len=Math.max(20,Math.hypot(mx-F.x,my-F.y)),ang=side==='b'?Math.atan2(my-F.y,mx-F.x):Math.atan2(F.y-my,F.x-mx),ncx=(F.x+mx)/2,ncy=(F.y+my)/2;
   st={x:Math.round(ncx-len/2),y:Math.round(ncy-o.h/2),w:Math.round(len),rot:Math.round(((ang*180/Math.PI)%360+360)%360*10)/10};
   Object.assign(li.style,{left:st.x+'px',top:st.y+'px',width:st.w+'px'});li.style.rotate=st.rot+'deg';growTo(Math.max(mx,F.x)+120,Math.max(my,F.y)+60)};
- const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);document.body.style.userSelect='';save(id,{...items[id],...st})};
+ const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);document.body.style.userSelect='';snp.remove();save(id,{...items[id],...st})};
  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
 let clip=null;
 function copyObj(){const o=items[selId];if(o&&o.obj&&o.type!=='view')clip={...o}}
