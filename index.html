@@ -84,10 +84,10 @@ li.obj .rz.se{right:-9px;bottom:-9px;background:#2f6fed;border-color:#fff}
 <nav class="row" id="tops" aria-label="Categories"></nav><nav class="row" id="subs" aria-label="Sub-categories"></nav><div id="tools"></div><div id="bar"><input id="q" type="search" placeholder="Search items" aria-label="Search items"><select id="sort" aria-label="Sort"><option value="manual">Manual order (drag)</option><option value="new">Newest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="name">Name</option></select><label><input type="checkbox" id="hide">Hide bought</label><button type="button" id="mode"></button><span id="hint">Drag cards and categories to rearrange</span></div>
 <div id="board" hidden><span class="grp"><b>Insert</b></span>
 <button type="button" data-add="text">T Text box</button><button type="button" data-add="rect">▭ Rectangle</button><button type="button" data-add="round">▢ Rounded</button><button type="button" data-add="ellipse">◯ Ellipse</button><button type="button" data-add="sticky">🗒 Sticky note</button><button type="button" data-add="line">╱ Line</button><button type="button" data-add="arrow">➜ Arrow</button>
-<span class="grp sep"><b>Board</b></span><button type="button" id="isp" title="Click a point on the board, then drag down or right to push everything after it away (drag up/left to close gaps)">⇳ Insert space</button><button type="button" id="bw">↔ Wider</button><button type="button" id="bh">↕ Taller</button>
+<span class="grp sep"><b>Board</b></span><button type="button" id="isp" title="Shortcut: hold Shift and drag anywhere on the board. Or click, then drag down or right to push everything after it away (drag up/left to close gaps)">⇳ Insert space</button><button type="button" id="bw">↔ Wider</button><button type="button" id="bh">↕ Taller</button>
 <span id="sel" hidden></span></div>
 <div id="wrap"><ul id="list"></ul></div><p id="s" role="status"></p>
-<p><small id="ver" style="color:var(--mut)">Version 14 · board with shapes and text</small></p>
+<p><small id="ver" style="color:var(--mut)">Version 15 · board with shapes and text</small></p>
 
 <dialog id="dlg" aria-label="Add"><form id="f"><select class="w" id="cat" aria-label="Category"></select><input class="w" id="n" placeholder="What do you want?" required maxlength="200">
 <textarea class="w" id="l" rows="3" aria-label="Buy links" placeholder="Buy links (optional), one per line"></textarea><input id="p" type="number" min="0" step="any" placeholder="₹ Price">
@@ -354,7 +354,7 @@ addEventListener('keydown',e=>{if(!free||$('dlg').open||e.target.isContentEditab
  if(e.key==='Escape'&&spaceMode){setSpace(false);return}if(e.key==='Delete'&&selId){const id=selId;selId='';save(id,null)}else if(e.key==='Escape')select('')});
 let spaceMode=false;
 function setSpace(on){spaceMode=on;$('isp').classList.toggle('on',on);$('wrap').classList.toggle('space',on);if(on)select('')}
-$('wrap').addEventListener('pointerdown',e=>{if(!spaceMode||e.button||e.target.closest('#gw,#gh'))return;e.preventDefault();e.stopPropagation();
+$('wrap').addEventListener('pointerdown',e=>{if(!free||!(spaceMode||e.shiftKey)||e.button||e.target.closest('#gw,#gh'))return;e.preventDefault();e.stopPropagation();
  const L=$('list'),R=L.getBoundingClientRect(),px=e.clientX-R.left,py=e.clientY-R.top,key=here||'all';let axis='',d=0;
  const gv=el('div'),gh=el('div'),tip=el('div');gv.className='spg v';gh.className='spg h';tip.className='spt';gv.style.top=py+'px';gh.style.left=px+'px';L.append(gv,gh,tip);
  const mv=ev=>{const dx=ev.clientX-e.clientX,dy=ev.clientY-e.clientY;if(Math.hypot(dx,dy)<4){axis='';d=0;tip.textContent='';return}
