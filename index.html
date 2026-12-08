@@ -86,6 +86,8 @@ li.obj.t:hover .sh{border-color:var(--mut)}li.obj.t.editing .sh{border:2px solid
 .mvh{display:none;position:absolute;top:-25px;left:0;background:#2f6fed;color:#fff;font-size:11px;padding:2px 8px;border-radius:9px;cursor:grab;z-index:3;white-space:nowrap}li.obj.sel .mvh{display:block}
 #wrap.free{touch-action:pan-x pan-y}
 li.msel{outline:2px solid #2f6fed;outline-offset:3px}.mq{position:absolute;border:1.5px solid #2f6fed;background:#2f6fed22;z-index:99997;pointer-events:none}
+.gd{position:absolute;z-index:99996;pointer-events:none;background:#ff2d9a}
+li.obj .rz{background:#2f6fed;border-color:#fff;width:14px;height:14px}li.obj .rz.se{right:-9px;bottom:-9px;cursor:nwse-resize}li.obj .rz.sw{left:-9px;bottom:-9px;cursor:nesw-resize}li.obj .rz.ne{right:-9px;top:-9px;bottom:auto;cursor:nesw-resize}li.obj .rz.nw{left:-9px;top:-9px;bottom:auto;cursor:nwse-resize}
 </style></head><body><main>
 <header><h1>Want to Buy</h1>
 <button type="button" id="all" aria-label="All items" title="All">▦</button><button class="add" id="fab" type="button">+ Add</button></header>
@@ -96,7 +98,7 @@ li.msel{outline:2px solid #2f6fed;outline-offset:3px}.mq{position:absolute;borde
 <span class="grp sep"><b>Zoom</b></span><button type="button" id="zo" title="Zoom out">−</button><button type="button" id="zl" title="Reset to 100%. Pinch or Ctrl+scroll also zooms">100%</button><button type="button" id="zi" title="Zoom in">＋</button><span class="grp sep"><b>Board</b></span><button type="button" id="isp" title="Shortcut: hold Shift and drag anywhere on the board. Or click, then drag down or right to push everything after it away (drag up/left to close gaps)">⇳ Insert space</button><button type="button" id="bw">↔ Wider</button><button type="button" id="bh">↕ Taller</button>
 <span id="sel" hidden></span><span id="tip" class="grp" style="color:#2f6fed"></span></div>
 <div id="wrap"><ul id="list"></ul></div><p id="s" role="status"></p>
-<p><small id="ver" style="color:var(--mut)">Version 21 · board with shapes and text</small></p>
+<p><small id="ver" style="color:var(--mut)">Version 22 · board with shapes and text</small></p>
 
 <dialog id="dlg" aria-label="Add"><form id="f"><select class="w" id="cat" aria-label="Category"></select><input class="w" id="n" placeholder="What do you want?" required maxlength="200">
 <textarea class="w" id="l" rows="3" aria-label="Buy links" placeholder="Buy links (optional), one per line"></textarea><input id="p" type="number" min="0" step="any" placeholder="₹ Price">
@@ -114,7 +116,7 @@ function local(){try{items=JSON.parse(localStorage.getItem('wish'))||{}}catch(e)
 function ready(){$('add').disabled=$('addc').disabled=false;render()}
 const undoS=[],redoS=[];let lastT=0;
 function rec(ch){const now=Date.now(),before=ch.map(([id])=>[id,items[id]||null]),after=ch.map(([id,v])=>[id,v||null]);
- if(undoS.length&&now-lastT<350){const e=undoS[undoS.length-1];for(const b of before)if(!e.before.some(x=>x[0]===b[0]))e.before.push(b);for(const a of after){const i=e.after.findIndex(x=>x[0]===a[0]);if(i<0)e.after.push(a);else e.after[i]=a}}
+ if(undoS.length&&now-lastT<150){const e=undoS[undoS.length-1];for(const b of before)if(!e.before.some(x=>x[0]===b[0]))e.before.push(b);for(const a of after){const i=e.after.findIndex(x=>x[0]===a[0]);if(i<0)e.after.push(a);else e.after[i]=a}}
  else{undoS.push({before,after});if(undoS.length>100)undoS.shift()}
  lastT=now;redoS.length=0}
 async function persist(ch){try{if(col)await Promise.all(ch.map(([id,v])=>v?col.doc(id).set(v):col.doc(id).delete()));else localStorage.setItem('wish',JSON.stringify(items))}catch(e){$('s').textContent='Could not save that change.'}}
@@ -251,7 +253,7 @@ function objNode(id,o){const li=el('li');li.className='obj'+(o.type==='text'?' t
   if(pendingEdit===id){pendingEdit='';setTimeout(()=>startEdit(id,t),0)}}
  const rot=el('span');rot.className='rot';rot.onpointerdown=e=>objRotate(e,li,id);li.append(rot);
  if(o.type==='text'){const mh=el('span','✥ drag');mh.className='mvh';li.append(mh)}
- if(o.type==='line'||o.type==='arrow'){for(const sd of ['a','b']){const ep=el('span');ep.className='ep '+sd;ep.onpointerdown=e=>lineEnd(e,li,id,sd);li.append(ep)}}else{const rz=el('span');rz.className='rz se';rz.onpointerdown=e=>objResize(e,li,id);li.append(rz)}
+ if(o.type==='line'||o.type==='arrow'){for(const sd of ['a','b']){const ep=el('span');ep.className='ep '+sd;ep.onpointerdown=e=>lineEnd(e,li,id,sd);li.append(ep)}}else{const sides=(o.rot||0)%360?['se']:o.type==='text'?['sw','se']:['nw','ne','sw','se'];for(const sd of sides){const rz=el('span');rz.className='rz '+sd;rz.onpointerdown=e=>objResize(e,li,id,sd);li.append(rz)}}
  freeMove(li,id,true);return li}
 
 function lineEnds(o){const th=(o.rot||0)*Math.PI/180,cx=o.x+o.w/2,cy=o.y+o.h/2,hx=Math.cos(th)*o.w/2,hy=Math.sin(th)*o.w/2;return[{x:cx-hx,y:cy-hy},{x:cx+hx,y:cy+hy}]}
@@ -285,7 +287,9 @@ function addObj(t0,pos){const key=here||'all',vert=t0[0]==='v',type=vert?t0.slic
  const x=pos?Math.max(0,Math.round(pos.x)):Math.max(10,Math.round((wr.scrollLeft+wr.clientWidth/2)/Z-d.w/2)),y=pos?Math.max(0,Math.round(pos.y)):Math.max(10,Math.round((wr.scrollTop+wr.clientHeight/2)/Z-d.h/2)),id='o'+Date.now();
  const o={obj:true,type,name:'',view:key,x,y,w:d.w,h:d.h,rot:vert?90:0,z:topZ(key),at:Date.now()};if(d.fs)o.fs=d.fs;if(d.fill)o.fill=d.fill;
  selId=id;if(type!=='line'&&type!=='arrow')pendingEdit=id;save(id,o)}
-function renderTools(){const box=$('sel'),o=items[selId];if(!o||!o.obj||o.type==='view'){box.hidden=true;box.replaceChildren();return}box.hidden=false;
+function renderTools(){const box=$('sel'),o=items[selId];
+ if(msel.size>1){box.hidden=false;const g=el('span','Align');g.className='grp';const bs=[['⇤','Align left edges','l'],['⇔','Align centres','c'],['⇥','Align right edges','r'],['⤒','Align top edges','t'],['⇕','Align middles','m'],['⤓','Align bottom edges','b'],['Same width','Match the width of the first selected','w'],['Same height','Match the height of the first selected (shapes)','h'],['Spread ↔','Spread evenly, left to right','sx'],['Spread ↕','Spread evenly, top to bottom','sy']];
+  box.replaceChildren(g,...bs.map(([t,ti,m])=>{const b=el('button',t);b.type='button';b.title=ti;b.onclick=()=>alignSel(m);return b}));return}if(!o||!o.obj||o.type==='view'){box.hidden=true;box.replaceChildren();return}box.hidden=false;
  const line=o.type==='line'||o.type==='arrow',parts=[],upd=p=>save(selId,{...items[selId],...p});
  const sw=(label,list,k)=>{const g=el('span');g.className='grp';g.append(label);for(const c of list){const b=el('button');b.type='button';b.className='sw';b.title=c==='transparent'?'No fill':c;b.style.background=c==='transparent'?'repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/8px 8px':c;b.onclick=()=>upd({[k]:c});g.append(b)}return g};
  if(!line&&o.type!=='text')parts.push(sw('Fill',SW,'fill'));parts.push(sw(line?'Colour':'Text',TC,'color'));
@@ -294,10 +298,34 @@ function renderTools(){const box=$('sel'),o=items[selId];if(!o||!o.obj||o.type==
  btn('Front',()=>upd({z:topZ(o.view)}));btn('Back',()=>upd({z:0}));
  btn('Duplicate',()=>{const id='o'+Date.now(),c={...items[selId],x:o.x+24,y:o.y+24,at:Date.now(),z:topZ(o.view)};selId=id;save(id,c)});
  btn('Delete',()=>{const id=selId;selId='';save(id,null)});box.replaceChildren(...parts)}
-function objResize(e,li,id){e.preventDefault();e.stopPropagation();const o=items[id],sx=e.clientX,sy=e.clientY,w0=o.w,h0=o.h,th=(o.rot||0)*Math.PI/180,c=Math.cos(th),sn=Math.sin(th),line=o.type==='line'||o.type==='arrow';let w=w0,h=h0;document.body.style.userSelect='none';
- const mv=ev=>{const dx=(ev.clientX-sx)/Z,dy=(ev.clientY-sy)/Z;w=Math.max(30,w0+dx*c+dy*sn);h=Math.max(line?12:24,h0-dx*sn+dy*c);li.style.width=w+'px';li.style.height=h+'px';growTo(o.x+w+120,o.y+h+60)};
- const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);document.body.style.userSelect='';save(id,{...items[id],w:Math.round(w),h:Math.round(o.type==='text'?li.offsetHeight:h)})};
+const SNAP=6;
+function lineSet(ids){const out={x:[],y:[]};document.querySelectorAll('#list li[data-id]').forEach(n=>{if(ids.has(n.dataset.id))return;const x=n.offsetLeft,y=n.offsetTop,w=n.offsetWidth,h=n.offsetHeight;out.x.push(x,x+w/2,x+w);out.y.push(y,y+h/2,y+h)});return out}
+function snapTo(mine,targets,thr){let best=null;for(const m of mine)for(const t of targets){const d=t-m;if(Math.abs(d)<=thr&&(!best||Math.abs(d)<Math.abs(best.d)))best={d,line:t}}return best}
+function showGuides(gx,gy){const L=$('list');document.querySelectorAll('.gd').forEach(n=>n.remove());
+ if(gx!=null){const g=el('div');g.className='gd';Object.assign(g.style,{left:gx+'px',top:'0',width:'1px',height:L.offsetHeight+'px'});L.append(g)}
+ if(gy!=null){const g=el('div');g.className='gd';Object.assign(g.style,{top:gy+'px',left:'0',height:'1px',width:L.offsetWidth+'px'});L.append(g)}}
+const hideGuides=()=>document.querySelectorAll('.gd').forEach(n=>n.remove());
+function objResize(e,li,id,side){e.preventDefault();e.stopPropagation();side=side||'se';const o=items[id],sx=e.clientX,sy=e.clientY,line=o.type==='line'||o.type==='arrow',txt=o.type==='text',rot0=!((o.rot||0)%360),th=(o.rot||0)*Math.PI/180,c=Math.cos(th),sn=Math.sin(th);
+ let S={x:o.x,y:o.y,w:o.w,h:o.h};document.body.style.userSelect='none';const minW=30,minH=line?12:24;
+ const mv=ev=>{const dx=(ev.clientX-sx)/Z,dy=(ev.clientY-sy)/Z;let x=o.x,y=o.y,w=o.w,h=o.h,gx=null,gy=null;
+  if(!rot0){w=Math.max(minW,o.w+dx*c+dy*sn);h=Math.max(minH,o.h-dx*sn+dy*c)}
+  else{if(side.includes('e'))w=Math.max(minW,o.w+dx);if(side.includes('w')){w=Math.max(minW,o.w-dx);x=o.x+o.w-w}
+   if(!txt){if(side.includes('s'))h=Math.max(minH,o.h+dy);if(side.includes('n')){h=Math.max(minH,o.h-dy);y=o.y+o.h-h}}
+   if(!ev.altKey){const ls=lineSet(new Set([id])),thr=SNAP/Z;
+    if(side.includes('e')){const q=snapTo([x+w],ls.x,thr);if(q){w+=q.d;gx=q.line}}
+    if(side.includes('w')){const q=snapTo([x],ls.x,thr);if(q){x+=q.d;w-=q.d;gx=q.line}}
+    if(!txt){if(side.includes('s')){const q=snapTo([y+h],ls.y,thr);if(q){h+=q.d;gy=q.line}}
+     if(side.includes('n')){const q=snapTo([y],ls.y,thr);if(q){y+=q.d;h-=q.d;gy=q.line}}}}}
+  S={x,y,w,h};Object.assign(li.style,{left:x+'px',top:y+'px',width:w+'px'});if(!txt)li.style.height=h+'px';showGuides(gx,gy);growTo(x+w+120,y+h+60)};
+ const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);document.body.style.userSelect='';hideGuides();save(id,{...items[id],x:Math.round(S.x),y:Math.round(S.y),w:Math.round(S.w),h:Math.round(txt?li.offsetHeight:S.h)})};
  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
+function alignSel(m){const key=here||'all',a=[...msel].map(i=>{const n=document.querySelector('#list li[data-id="'+i+'"]');return n&&items[i]?{id:i,it:items[i],x:n.offsetLeft,y:n.offsetTop,w:n.offsetWidth,h:n.offsetHeight}:null}).filter(Boolean);if(a.length<2)return;
+ const L=Math.min(...a.map(o=>o.x)),R=Math.max(...a.map(o=>o.x+o.w)),T=Math.min(...a.map(o=>o.y)),B=Math.max(...a.map(o=>o.y+o.h)),ref=a[0];
+ if(m==='sx'||m==='sy'){const hz=m==='sx',q=[...a].sort((p,z)=>hz?p.x-z.x:p.y-z.y),tot=q.reduce((t,o)=>t+(hz?o.w:o.h),0),gap=((hz?R-L:B-T)-tot)/(q.length-1);let cur=hz?L:T;for(const o of q){if(hz)o.x=cur;else o.y=cur;cur+=(hz?o.w:o.h)+gap}}
+ else for(const o of a){if(m==='l')o.x=L;if(m==='r')o.x=R-o.w;if(m==='c')o.x=(L+R)/2-o.w/2;if(m==='t')o.y=T;if(m==='b')o.y=B-o.h;if(m==='m')o.y=(T+B)/2-o.h/2;if(m==='w')o.w=ref.w;if(m==='h'&&o.it.obj&&o.it.type!=='text')o.h=ref.h}
+ const ids=new Set(a.map(o=>o.id)),frozen=curShown.filter(i=>!ids.has(i)&&items[i]&&!(items[i].pos&&items[i].pos[key])).map(i=>[i,{...items[i],pos:{...(items[i].pos||{}),[key]:{...curPlace[i]}}}]);
+ saveMany([...frozen,...a.map(o=>{const x=Math.round(o.x),y=Math.round(o.y),w=Math.round(o.w),h=Math.round(o.h);
+  return o.it.obj?[o.id,{...o.it,x,y,w,...(o.it.type==='text'?{}:{h})}]:[o.id,{...o.it,pos:{...(o.it.pos||{}),[key]:{...((o.it.pos&&o.it.pos[key])||curPlace[o.id]||{}),x,y,...(m==='w'?{w:Math.min(640,Math.max(120,w))}:{})}}}]})])}
 function objRotate(e,li,id){e.preventDefault();e.stopPropagation();const r=li.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let deg=items[id].rot||0;document.body.style.userSelect='none';
  const mv=ev=>{deg=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI+90;const sn=Math.round(deg/15)*15;if(Math.abs(deg-sn)<4)deg=sn;deg=((Math.round(deg)%360)+360)%360;li.style.rotate=deg+'deg'};
  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);document.body.style.userSelect='';save(id,{...items[id],rot:deg})};
@@ -318,15 +346,19 @@ function freeMove(li,id,isObj){let sx,sy,sl0,st0,moved=false,last=null,timer=0,g
   li._drag=false;moved=false;last=null;sx=e.clientX;sy=e.clientY;sl0=W().scrollLeft;st0=W().scrollTop;
   grp=inGrp?[...msel].map(i=>[i,document.querySelector('#list li[data-id="'+i+'"]')]).filter(g=>g[1]):[[id,li]];
   grp.forEach(g=>{g[2]=g[1].offsetLeft;g[3]=g[1].offsetTop});
-  const del=()=>{const dx=(last.clientX-sx+W().scrollLeft-sl0)/Z,dy=(last.clientY-sy+W().scrollTop-st0)/Z;return{dx:Math.max(dx,-Math.min(...grp.map(g=>g[2]))),dy:Math.max(dy,-Math.min(...grp.map(g=>g[3])))}};
-  const put=()=>{if(!last)return;const d=del();for(const g of grp){const x=g[2]+d.dx,y=g[3]+d.dy;g[1].style.left=x+'px';g[1].style.top=y+'px';growTo(x+g[1].offsetWidth+120,y+g[1].offsetHeight+60)}};
+  let gx=null,gy=null;const gids=new Set(grp.map(g=>g[0])),minX=Math.min(...grp.map(g=>g[2])),minY=Math.min(...grp.map(g=>g[3]));
+  const del=()=>{let dx=Math.max((last.clientX-sx+W().scrollLeft-sl0)/Z,-minX),dy=Math.max((last.clientY-sy+W().scrollTop-st0)/Z,-minY);gx=gy=null;
+   if(!last.altKey){const L0=Math.min(...grp.map(g=>g[2]+dx)),R0=Math.max(...grp.map(g=>g[2]+dx+g[1].offsetWidth)),T0=Math.min(...grp.map(g=>g[3]+dy)),B0=Math.max(...grp.map(g=>g[3]+dy+g[1].offsetHeight)),ls=lineSet(gids),thr=SNAP/Z,q=snapTo([L0,(L0+R0)/2,R0],ls.x,thr),z=snapTo([T0,(T0+B0)/2,B0],ls.y,thr);
+    if(q){dx=Math.max(dx+q.d,-minX);gx=q.line}if(z){dy=Math.max(dy+z.d,-minY);gy=z.line}}
+   return{dx,dy}};
+  const put=()=>{if(!last)return;const d=del();showGuides(gx,gy);for(const g of grp){const x=g[2]+d.dx,y=g[3]+d.dy;g[1].style.left=x+'px';g[1].style.top=y+'px';growTo(x+g[1].offsetWidth+120,y+g[1].offsetHeight+60)}};
   const mv=ev=>{last=ev;if(!moved&&Math.hypot(ev.clientX-sx,ev.clientY-sy)<6)return;
    if(!moved){moved=true;li._drag=true;grp.forEach(g=>{g[1].classList.add('lift');g[1].style.pointerEvents='none';g[1].style.zIndex=99999});document.body.style.userSelect='none';
     timer=setInterval(()=>{if(!last)return;const r=W().getBoundingClientRect(),w=W();
      if(last.clientY>r.bottom-60)w.scrollTop+=16;else if(last.clientY<r.top+60)w.scrollTop-=16;
      if(last.clientX>r.right-60)w.scrollLeft+=16;else if(last.clientX<r.left+60)w.scrollLeft-=16;put()},16)}
    put();if(!isObj&&grp.length===1){document.querySelectorAll('.oi').forEach(n=>n.classList.remove('oi'));const c=chipAt(ev);if(c)c.classList.add('oi')}};
-  const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);clearInterval(timer);document.body.style.userSelect='';grp.forEach(g=>g[1].style.pointerEvents='');
+  const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);clearInterval(timer);hideGuides();document.body.style.userSelect='';grp.forEach(g=>g[1].style.pointerEvents='');
    if(!moved){if(inGrp){msel.clear();markSel();if(isObj)select(id)}return}
    const c=(!isObj&&grp.length===1&&ev.type==='pointerup')?chipAt(ev):null;clearDrag();
    const key=here||'all',d=last?del():{dx:0,dy:0},ids=new Set(grp.map(g=>g[0]));
