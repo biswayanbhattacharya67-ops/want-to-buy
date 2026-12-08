@@ -73,7 +73,7 @@ li.lift{box-shadow:0 18px 40px #0005;scale:1.04;cursor:grabbing;transition:none}
 <p><button type="button" id="bk">Back up</button> <button type="button" id="rs">Restore backup</button><input type="file" id="rf2" accept=".json" hidden></p>
 </main><script>
 const $=i=>document.getElementById(i);let free=true;try{free=localStorage.getItem('wtbFree')!=='0'}catch(e){}
-let dragging=null,curOrder=[],newParent='',items={},col=null,here='';
+let curPlace={},curShown=[],dragging=null,curOrder=[],newParent='',items={},col=null,here='';
 function local(){try{items=JSON.parse(localStorage.getItem('wish'))||{}}catch(e){}$('s').textContent='Saved only in this browser.';ready()}
 function ready(){$('add').disabled=$('addc').disabled=false;render()}
 async function save(id,v){
@@ -114,7 +114,7 @@ function render(){
  if(here){const sub=el('button','+ Sub-category');sub.type='button';sub.onclick=()=>{newParent=here;$('nn').value='';$('ndlg').showModal()};$('tools').prepend(sub)}
  $('list').className=free?'free':'';$('mode').textContent=free?'✥ Free layout':'▦ Grid layout';
  $('hint').textContent=free?'Drag cards anywhere, or drop one on a category':'Drag cards to reorder, or drop one on a category';
- const pl=free?freePlace(shown):{};$('list').style.minHeight=free?Math.max(320,...shown.map(([id])=>pl[id].y+330))+'px':'';
+ const pl=free?freePlace(shown):{};curPlace=pl;curShown=shown.map(x=>x[0]);$('list').style.minHeight=free?Math.max(320,...shown.map(([id])=>pl[id].y+330))+'px':'';
  $('list').replaceChildren(...shown.map(([id,v])=>{
   const li=el('li');
   const c=el('input'),d=el('div',v.name),m=el('small');li.className=v.done?'done':'';
@@ -144,20 +144,24 @@ function freePlace(list){const key=here||'all',W=Math.max(220,$('list').clientWi
   for(;;n++){const x=10+(n%colN)*220,y=10+Math.floor(n/colN)*310;if(!placed.some(q=>Math.abs(q.x-x)<205&&Math.abs(q.y-y)<300)){out[id]={x,y,z:1};placed.push(out[id]);n++;break}}}
  return out}
 const chipAt=ev=>{const n=document.elementFromPoint(ev.clientX,ev.clientY);return n&&n.closest('#tops button:not(.plus),#subs button,#all')};
-function freeDrag(li,id){let sx,sy,ox,oy,moved=false;
+function freeDrag(li,id){let sx,sy,ox,oy,s0,moved=false,last=null,timer=0;
  li.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false}},true);
  li.querySelectorAll('img,a').forEach(x=>x.draggable=false);
- li.onpointerdown=e=>{if(e.button||e.target.closest('label,a'))return;moved=false;sx=e.clientX;sy=e.clientY;ox=li.offsetLeft;oy=li.offsetTop;
-  const mv=ev=>{const dx=ev.clientX-sx,dy=ev.clientY-sy;if(!moved&&Math.hypot(dx,dy)<6)return;
-   if(!moved){moved=true;li.classList.add('lift');li.style.pointerEvents='none';li.style.zIndex=99999}
-   li.style.left=Math.max(0,ox+dx)+'px';li.style.top=Math.max(0,oy+dy)+'px';
-   document.querySelectorAll('.oi').forEach(n=>n.classList.remove('oi'));const c=chipAt(ev);if(c)c.classList.add('oi')};
-  const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);li.style.pointerEvents='';
+ li.onpointerdown=e=>{if(e.button||e.target.closest('label,a'))return;moved=false;last=null;sx=e.clientX;sy=e.clientY;ox=li.offsetLeft;oy=li.offsetTop;s0=scrollY;
+  const put=()=>{if(!last)return;const x=Math.max(0,ox+last.clientX-sx),y=Math.max(0,oy+last.clientY-sy+scrollY-s0);li.style.left=x+'px';li.style.top=y+'px';
+   const L=$('list');if(y+330>(parseFloat(L.style.minHeight)||0))L.style.minHeight=(y+330)+'px'};
+  const mv=ev=>{last=ev;if(!moved&&Math.hypot(ev.clientX-sx,ev.clientY-sy)<6)return;
+   if(!moved){moved=true;li.classList.add('lift');li.style.pointerEvents='none';li.style.zIndex=99999;document.body.style.userSelect='none';
+    timer=setInterval(()=>{if(!last)return;if(last.clientY>innerHeight-70)scrollBy(0,16);else if(last.clientY<70&&scrollY>0)scrollBy(0,-16);put()},16)}
+   put();document.querySelectorAll('.oi').forEach(n=>n.classList.remove('oi'));const c=chipAt(ev);if(c)c.classList.add('oi')};
+  const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);clearInterval(timer);document.body.style.userSelect='';li.style.pointerEvents='';
    if(!moved)return;const c=ev.type==='pointerup'?chipAt(ev):null;clearDrag();
-   if(c){dropOnCat({kind:'item',id},c.dataset.id,'in');render();return}
-   const key=here||'all',W=$('list').clientWidth,z=1+Math.max(1,...Object.values(items).map(w=>w.pos&&w.pos[key]?w.pos[key].z||1:1));
-   const x=Math.round(Math.min(Math.max(0,ox+ev.clientX-sx),Math.max(0,W-200))),y=Math.round(Math.max(0,oy+ev.clientY-sy));
-   saveMany([[id,{...items[id],pos:{...(items[id].pos||{}),[key]:{x,y,z}}}]])};
+   const key=here||'all',W=$('list').clientWidth;
+   const frozen=curShown.filter(i=>i!==id&&items[i]&&!(items[i].pos&&items[i].pos[key])).map(i=>[i,{...items[i],pos:{...(items[i].pos||{}),[key]:{...curPlace[i]}}}]);
+   if(c){if(frozen.length)saveMany(frozen);dropOnCat({kind:'item',id},c.dataset.id,'in');render();return}
+   const z=1+Math.max(1,...Object.values(items).map(w=>w.pos&&w.pos[key]?w.pos[key].z||1:1));
+   const x=Math.round(Math.min(Math.max(0,ox+ev.clientX-sx),Math.max(0,W-200))),y=Math.round(Math.max(0,oy+ev.clientY-sy+scrollY-s0));
+   saveMany([...frozen,[id,{...items[id],pos:{...(items[id].pos||{}),[key]:{x,y,z}}}]])};
   addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}}
 const zoneOf=(e,n,mid)=>{const r=n.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;return mid?(x<.25?'before':x>.75?'after':'in'):(x<.5?'before':'after')};
 const clearDrag=()=>document.querySelectorAll('.drag,.ob,.oa,.oi').forEach(n=>n.classList.remove('drag','ob','oa','oi'));
