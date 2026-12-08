@@ -100,7 +100,7 @@ li.obj.clear,li.obj.clear .sh{pointer-events:none}li.obj.clear .rz,li.obj.clear 
 <span class="grp sep"><b>Zoom</b></span><button type="button" id="zo" title="Zoom out">−</button><button type="button" id="zl" title="Reset to 100%. Pinch or Ctrl+scroll also zooms">100%</button><button type="button" id="zi" title="Zoom in">＋</button><span class="grp sep"><b>Board</b></span><button type="button" id="isp" title="Shortcut: hold Shift and drag anywhere on the board. Or click, then drag down or right to push everything after it away (drag up/left to close gaps)">⇳ Insert space</button><button type="button" id="bw">↔ Wider</button><button type="button" id="bh">↕ Taller</button>
 <span id="sel" hidden></span><span id="tip" class="grp" style="color:#2f6fed"></span></div>
 <div id="wrap"><ul id="list"></ul></div><p id="s" role="status"></p>
-<p><small id="ver" style="color:var(--mut)">Version 23 · board with shapes and text</small></p>
+<p><small id="ver" style="color:var(--mut)">Version 24 · board with shapes and text</small></p>
 
 <dialog id="dlg" aria-label="Add"><form id="f"><select class="w" id="cat" aria-label="Category"></select><input class="w" id="n" placeholder="What do you want?" required maxlength="200">
 <textarea class="w" id="l" rows="3" aria-label="Buy links" placeholder="Buy links (optional), one per line"></textarea><input id="p" type="number" min="0" step="any" placeholder="₹ Price">
@@ -112,7 +112,7 @@ li.obj.clear,li.obj.clear .sh{pointer-events:none}li.obj.clear .rz,li.obj.clear 
 <dialog id="rdlg" aria-label="Rename category"><form id="rf"><input class="w" id="rn" required maxlength="80" aria-label="Category name"><button class="add w">Save name</button></form></dialog>
 <p><button type="button" id="bk">Back up</button> <button type="button" id="rs">Restore backup</button><input type="file" id="rf2" accept=".json" hidden></p>
 </main><script>
-const $=i=>document.getElementById(i);let Z=1;try{Z=Math.max(.25,Math.min(3,parseFloat(localStorage.getItem('wtbZoom'))||1))}catch(e){}let free=false;try{free=localStorage.getItem('wtbFree')==='1'}catch(e){}
+const $=i=>document.getElementById(i);let ext={w:0,h:0},Z=1;try{Z=Math.max(.25,Math.min(3,parseFloat(localStorage.getItem('wtbZoom'))||1))}catch(e){}let free=false;try{free=localStorage.getItem('wtbFree')==='1'}catch(e){}
 let curPlace={},curShown=[],dragging=null,curOrder=[],newParent='',items={},col=null,here='';
 function local(){try{items=JSON.parse(localStorage.getItem('wish'))||{}}catch(e){}$('s').textContent='Saved only in this browser.';ready()}
 function ready(){$('add').disabled=$('addc').disabled=false;render()}
@@ -188,7 +188,7 @@ function setFile(f){if(!f||!f.type.startsWith('image/'))return false;const t=new
 $('drop').onclick=()=>$('i').click();$('i').onchange=()=>{const f=$('i').files[0];if(f)setFile(f)};
 $('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('i').click()}};
 
-function freePlace(list){const key=here||'all',W=Math.max(220,$('wrap').clientWidth/Z),colN=Math.max(1,Math.floor((W-10)/220)),out={},placed=[];
+function freePlace(list){const key=here||'all',W=Math.max(220,$('wrap').clientWidth),colN=Math.max(1,Math.floor((W-10)/220)),out={},placed=[];
  for(const [id,v] of list){const p=v.pos&&v.pos[key];if(p){out[id]=p;placed.push(p)}}
  let n=0;for(const [id] of list){if(out[id])continue;
   for(;;n++){const x=10+(n%colN)*220,y=10+Math.floor(n/colN)*310;if(!placed.some(q=>Math.abs(q.x-x)<205&&Math.abs(q.y-y)<300)){out[id]={x,y,z:1};placed.push(out[id]);n++;break}}}
@@ -231,6 +231,7 @@ function growTo(w,h){const L=$('list');if(w>(parseFloat(L.style.width)||0))L.sty
 function renderBoard(pl,shown){const L=$('list'),key=here||'all',m=items['meta-'+key]||{};let mr=0,mb=0;
  for(const [id] of shown){const p=pl[id],w=p.w||200;mr=Math.max(mr,p.x+w);mb=Math.max(mb,p.y+w+140)}
  for(const [id,o] of Object.entries(items)){if(!o.obj||o.type==='view'||o.view!==key)continue;mr=Math.max(mr,o.x+o.w);mb=Math.max(mb,o.y+o.h+30);L.append(objNode(id,o))}
+ ext={w:mr+80,h:mb};{const mz=minZoom();if(Z<mz){Z=mz;try{localStorage.setItem('wtbZoom',Z)}catch(e){}}}$('zl').textContent=Math.round(Z*100)+'%';$('zo').disabled=Z<=minZoom()+.005;$('zo').title=$('zo').disabled?'Everything already fits in view':'Zoom out';
  L.style.transformOrigin='0 0';L.style.transform=Z===1?'':'scale('+Z+')';L.style.width=Math.max($('wrap').clientWidth/Z-4,m.w||0,mr+120)+'px';L.style.minHeight=Math.max(320,m.h||0,mb+60)+'px';
  const gw=el('div','⋮'),gh=el('div','⋯');gw.id='gw';gh.id='gh';gw.title='Drag to widen the board';gh.title='Drag to make the board taller';
  gw.onpointerdown=e=>growDrag(e,'w');gh.onpointerdown=e=>growDrag(e,'h');L.append(gw,gh);renderTools();markSel()}
@@ -466,8 +467,9 @@ $('wrap').addEventListener('pointerdown',e=>{if(!free||!(spaceMode||e.shiftKey)|
  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)},true);
 $('isp').onclick=()=>setSpace(!spaceMode);
 
-function zoomSet(z,cx,cy){z=Math.max(.25,Math.min(3,Math.round(z*100)/100));if(z===Z||!free)return;const w=$('wrap'),R=w.getBoundingClientRect();if(cx==null){cx=R.left+R.width/2;cy=R.top+R.height/2}
- const bx=(w.scrollLeft+cx-R.left)/Z,by=(w.scrollTop+cy-R.top)/Z;Z=z;render();w.scrollLeft=bx*Z-(cx-R.left);w.scrollTop=by*Z-(cy-R.top);$('zl').textContent=Math.round(Z*100)+'%';try{localStorage.setItem('wtbZoom',Z)}catch(e){}}
+function minZoom(){const w=$('wrap');if(!ext.w||!w.clientWidth)return .25;return Math.max(.25,Math.min(1,Math.ceil(Math.min(w.clientWidth/ext.w,Math.max(360,innerHeight-250)/ext.h)*100)/100))}
+function zoomSet(z,cx,cy){z=Math.max(minZoom(),Math.min(3,Math.round(z*100)/100));if(z===Z||!free)return;const w=$('wrap'),R=w.getBoundingClientRect();if(cx==null){cx=R.left+R.width/2;cy=R.top+R.height/2}
+ const bx=(w.scrollLeft+cx-R.left)/Z,by=(w.scrollTop+cy-R.top)/Z;Z=z;render();w.scrollLeft=bx*Z-(cx-R.left);w.scrollTop=by*Z-(cy-R.top);$('zl').textContent=Math.round(Z*100)+'%';$('zo').disabled=Z<=minZoom()+.005;try{localStorage.setItem('wtbZoom',Z)}catch(e){}}
 $('zl').textContent=Math.round(Z*100)+'%';$('zo').onclick=()=>zoomSet(Z/1.2);$('zi').onclick=()=>zoomSet(Z*1.2);$('zl').onclick=()=>zoomSet(1);
 $('wrap').addEventListener('wheel',e=>{if(!free||!(e.ctrlKey||e.metaKey))return;e.preventDefault();zoomSet(Z*Math.exp(-e.deltaY*0.015),e.clientX,e.clientY)},{passive:false});
 const tpt=new Map();let pz=null;const tdist=()=>{const [a,b]=[...tpt.values()];return[Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),(a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2]};
