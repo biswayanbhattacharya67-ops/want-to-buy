@@ -59,13 +59,32 @@ li.lift{box-shadow:0 18px 40px #0005;scale:1.04;cursor:grabbing;transition:none}
 .lifted{background:var(--card);border-radius:26px;padding-bottom:6px;position:fixed!important;margin:0!important;z-index:9999;pointer-events:none;box-shadow:0 18px 40px #0005;scale:1.06;cursor:grabbing;transition:none}
 .ph{border:2px dashed var(--mut)!important;background:transparent!important;box-shadow:none!important;flex:none;border-radius:20px}li.ph{border-radius:26px}
 .rz{position:absolute;bottom:-7px;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--fg);display:none;z-index:2}.rz.sw{left:-7px;cursor:nesw-resize}.rz.se{right:-7px;cursor:nwse-resize}#list.free li:hover .rz{display:block}
+#board{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 10px;padding:10px;background:var(--card);border-radius:20px;box-shadow:0 1px 3px #0001}
+#board button{padding:7px 12px;font-size:13px}#board .grp{color:var(--mut);font-size:13px;display:flex;gap:6px;align-items:center}#board .sep{margin-left:14px}
+#sel{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:14px;padding-left:14px;border-left:2px solid var(--soft)}
+button.sw{width:22px;height:22px;padding:0;border:2px solid var(--mut);border-radius:50%}
+#wrap.free{overflow:auto;max-height:calc(100vh - 250px);min-height:360px;border-radius:26px}
+#list.free{margin:0}
+li.obj{position:absolute;display:block;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+li.obj .sh{width:100%;height:100%;display:grid;place-items:center;text-align:center;padding:8px;overflow:hidden;border:2px solid var(--fg)}
+li.obj.t .sh{border:2px dashed transparent}li.obj.t.sel .sh{border-color:var(--mut)}
+li.obj .txt{white-space:pre-wrap;overflow-wrap:anywhere;outline:none;width:100%;font-weight:600;line-height:1.25}
+li.obj.sel{outline:2px solid #2f6fed;outline-offset:3px}li.obj .rot,li.obj .rz{display:none}li.obj.sel .rz,li.obj.sel .rot{display:block}
+.rot{position:absolute;top:-34px;left:50%;margin-left:-8px;width:16px;height:16px;border-radius:50%;background:#2f6fed;cursor:grab;z-index:3}
+li.obj .rz.se{right:-9px;bottom:-9px;background:#2f6fed;border-color:#fff}
+#gw,#gh{position:absolute;background:var(--soft);display:grid;place-items:center;color:var(--mut);z-index:4;user-select:none;touch-action:none}
+#gw{right:0;top:0;bottom:0;width:18px;cursor:ew-resize}#gh{left:0;right:0;bottom:0;height:18px;cursor:ns-resize}
 </style></head><body><main>
 <header><h1>Want to Buy</h1>
 <button type="button" id="all" aria-label="All items" title="All">▦</button><button class="add" id="fab" type="button">+ Add</button></header>
 <p id="t">Loading…</p>
 <nav class="row" id="tops" aria-label="Categories"></nav><nav class="row" id="subs" aria-label="Sub-categories"></nav><div id="tools"></div><div id="bar"><input id="q" type="search" placeholder="Search items" aria-label="Search items"><select id="sort" aria-label="Sort"><option value="manual">Manual order (drag)</option><option value="new">Newest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="name">Name</option></select><label><input type="checkbox" id="hide">Hide bought</label><button type="button" id="mode"></button><span id="hint">Drag cards and categories to rearrange</span></div>
-<ul id="list"></ul><p id="s" role="status"></p>
-<p><small id="ver" style="color:var(--mut)">Version 12 · drag + resize layouts</small></p>
+<div id="board" hidden><span class="grp"><b>Insert</b></span>
+<button type="button" data-add="text">T Text box</button><button type="button" data-add="rect">▭ Rectangle</button><button type="button" data-add="round">▢ Rounded</button><button type="button" data-add="ellipse">◯ Ellipse</button><button type="button" data-add="sticky">🗒 Sticky note</button><button type="button" data-add="line">╱ Line</button><button type="button" data-add="arrow">➜ Arrow</button>
+<span class="grp sep"><b>Board</b></span><button type="button" id="bw">↔ Wider</button><button type="button" id="bh">↕ Taller</button>
+<span id="sel" hidden></span></div>
+<div id="wrap"><ul id="list"></ul></div><p id="s" role="status"></p>
+<p><small id="ver" style="color:var(--mut)">Version 13 · board with shapes and text</small></p>
 
 <dialog id="dlg" aria-label="Add"><form id="f"><select class="w" id="cat" aria-label="Category"></select><input class="w" id="n" placeholder="What do you want?" required maxlength="200">
 <textarea class="w" id="l" rows="3" aria-label="Buy links" placeholder="Buy links (optional), one per line"></textarea><input id="p" type="number" min="0" step="any" placeholder="₹ Price">
@@ -105,10 +124,10 @@ function render(){
  if(here){const ren=el('button','Rename '+items[here].name),del=el('button','Delete category');
   ren.onclick=()=>{$('rn').value=items[here].name;$('rdlg').showModal()};
   del.onclick=async()=>{if(del.textContent!=='Delete, keep contents?'){del.textContent='Delete, keep contents?';return}
-   const id=here,up=parentOf(items[id]);here=up;for(const [k,w] of Object.entries(items))if(w.parent===id)await save(k,{...w,parent:up});save(id,null)};
+   const id=here,up=parentOf(items[id]);here=up;for(const [k,w] of Object.entries(items))if(w.obj&&w.view===id)await save(k,null);for(const [k,w] of Object.entries(items))if(w.parent===id)await save(k,{...w,parent:up});save(id,null)};
   tools.push(ren,del)}
  $('tools').replaceChildren(...tools);
- const a=Object.entries(items).filter(([,v])=>!v.cat&&inside(parentOf(v),here)).sort((x,y)=>!!x[1].done-!!y[1].done||y[1].at-x[1].at);
+ const a=Object.entries(items).filter(([,v])=>!v.cat&&!v.obj&&inside(parentOf(v),here)).sort((x,y)=>!!x[1].done-!!y[1].done||y[1].at-x[1].at);
  const total=a.reduce((s,[,v])=>s+(v.done?0:v.price||0),0);
  $('t').replaceChildren(a.length?'Still to buy':'No items here yet',el('b','₹'+total.toLocaleString('en-IN')));
  const q=$('q').value.trim().toLowerCase(),by={manual:(x,y)=>(x.ord??-x.at)-(y.ord??-y.at),new:(x,y)=>y.at-x.at,low:(x,y)=>(x.price||Infinity)-(y.price||Infinity),high:(x,y)=>(y.price||0)-(x.price||0),name:(x,y)=>x.name.localeCompare(y.name)}[$('sort').value];
@@ -117,9 +136,9 @@ function render(){
  const shown=a.filter(([,v])=>v.name.toLowerCase().includes(q)&&!($('hide').checked&&v.done)).sort(cmp);
  const plus=el('button','+ Category');plus.type='button';plus.className='plus';plus.onclick=()=>{newParent='';$('nn').value='';$('ndlg').showModal()};$('tops').append(plus);
  if(here){const sub=el('button','+ Sub-category');sub.type='button';sub.onclick=()=>{newParent=here;$('nn').value='';$('ndlg').showModal()};$('tools').prepend(sub)}
- $('list').className=free?'free':'';$('mode').textContent=free?'▦ Switch to grid':'✥ Switch to free layout';
+ $('list').className=free?'free':'';$('wrap').className=free?'free':'';$('board').hidden=!free;$('mode').textContent=free?'▦ Switch to grid':'✥ Switch to free layout';
  $('hint').textContent=free?'Drag cards anywhere, resize from the corners, or drop one on a category':'Press and drag to rearrange, or drop one on a category';
- const pl=free?freePlace(shown):{};curPlace=pl;curShown=shown.map(x=>x[0]);$('list').style.minHeight=free?Math.max(320,...shown.map(([id])=>pl[id].y+(pl[id].w||200)+140))+'px':'';
+ const pl=free?freePlace(shown):{};curPlace=pl;curShown=shown.map(x=>x[0]);if(!free){$('list').style.width='';$('list').style.minHeight=''}
  $('list').replaceChildren(...shown.map(([id,v])=>{
   const li=el('li');
   const c=el('input'),d=el('div',v.name),m=el('small');li.className=v.done?'done':'';
@@ -132,7 +151,7 @@ function render(){
   const has=/^data:image\//.test(v.img),p=el(has?'img':'span',has?null:'+ photo');p.className=has?'pic':'pic none';if(has){p.src=v.img;p.alt=v.name}
   const lab=el('label');c.title='Bought';lab.append(c);const ed=el('button');ed.className='edit';ed.ariaLabel='Edit '+v.name;ed.append(p);ed.onclick=()=>openForm(id);li.append(ed,d,lab);if(free){const p=pl[id];li.style.left=p.x+'px';li.style.top=p.y+'px';li.style.zIndex=p.z||1;li.style.width=(p.w||200)+'px';
   for(const side of ['sw','se']){const h=el('span');h.className='rz '+side;h.onpointerdown=e=>startResize(e,li,id,side);li.append(h)}
-  freeDrag(li,id)}else{li.dataset.id=id;li.dataset.sort='1';lift(li,id,'item')}return li}))}
+  freeMove(li,id,false)}else{li.dataset.id=id;li.dataset.sort='1';lift(li,id,'item')}return li}));if(free)renderBoard(pl,shown)}
 async function shrink(file){
  const bmp=await createImageBitmap(file),cv=el('canvas');let size=480,out;
  do{const k=Math.min(1,size/Math.max(bmp.width,bmp.height));cv.width=Math.max(1,bmp.width*k);cv.height=Math.max(1,bmp.height*k);
@@ -145,7 +164,7 @@ function setFile(f){if(!f||!f.type.startsWith('image/'))return false;const t=new
 $('drop').onclick=()=>$('i').click();$('i').onchange=()=>{const f=$('i').files[0];if(f)setFile(f)};
 $('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('i').click()}};
 
-function freePlace(list){const key=here||'all',W=Math.max(220,$('list').clientWidth),colN=Math.max(1,Math.floor((W-10)/220)),out={},placed=[];
+function freePlace(list){const key=here||'all',W=Math.max(220,$('wrap').clientWidth),colN=Math.max(1,Math.floor((W-10)/220)),out={},placed=[];
  for(const [id,v] of list){const p=v.pos&&v.pos[key];if(p){out[id]=p;placed.push(p)}}
  let n=0;for(const [id] of list){if(out[id])continue;
   for(;;n++){const x=10+(n%colN)*220,y=10+Math.floor(n/colN)*310;if(!placed.some(q=>Math.abs(q.x-x)<205&&Math.abs(q.y-y)<300)){out[id]={x,y,z:1};placed.push(out[id]);n++;break}}}
@@ -154,7 +173,7 @@ const freezeOthers=(id,key)=>curShown.filter(i=>i!==id&&items[i]&&!(items[i].pos
 function startResize(e,li,id,side){e.preventDefault();e.stopPropagation();
  const key=here||'all',sx=e.clientX,w0=li.offsetWidth,x0=li.offsetLeft;let w=w0,x=x0;document.body.style.userSelect='none';
  const mv=ev=>{const dx=ev.clientX-sx;if(side==='se'){w=Math.min(640,Math.max(120,w0+dx));x=x0}else{w=Math.min(640,Math.max(120,w0-dx));x=Math.max(0,x0+(w0-w))}
-  li.style.width=w+'px';li.style.left=x+'px';const L=$('list');if(li.offsetTop+w+140>(parseFloat(L.style.minHeight)||0))L.style.minHeight=(li.offsetTop+w+140)+'px'};
+  li.style.width=w+'px';li.style.left=x+'px';growTo(x+w+120,li.offsetTop+w+140)};
  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);document.body.style.userSelect='';
   const old=(items[id].pos&&items[id].pos[key])||curPlace[id]||{};
   saveMany([...freezeOthers(id,key),[id,{...items[id],pos:{...(items[id].pos||{}),[key]:{...old,x:Math.round(x),y:li.offsetTop,w:Math.round(w)}}}]])};
@@ -179,6 +198,86 @@ function freeDrag(li,id){let sx,sy,ox,oy,s0,moved=false,last=null,timer=0;
    const x=Math.round(Math.min(Math.max(0,ox+ev.clientX-sx),Math.max(0,W-200))),y=Math.round(Math.max(0,oy+ev.clientY-sy+scrollY-s0));
    saveMany([...frozen,[id,{...items[id],pos:{...(items[id].pos||{}),[key]:{...((items[id].pos&&items[id].pos[key])||curPlace[id]||{}),x,y,z}}}]])};
   addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}}
+
+let selId='',pendingEdit='';
+const SW=['transparent','#cdf564','#ffe97a','#ffb4a2','#a5d8ff','#d0bfff','#ffffff','#111210'],TC=['#111210','#e5484d','#2f6fed','#2f9e44','#e8a400','#7a3cff','#77786f','#ffffff'];
+const DEF={text:{w:220,h:60,fs:20},rect:{w:200,h:120,fs:16,fill:'#cdf564'},round:{w:200,h:120,fs:16,fill:'#a5d8ff'},ellipse:{w:200,h:120,fs:16,fill:'#ffb4a2'},sticky:{w:180,h:180,fs:16,fill:'#ffe97a'},line:{w:240,h:24},arrow:{w:240,h:24}};
+const topZ=key=>1+Math.max(1,...Object.values(items).map(w=>w.obj?(w.view===key?(w.z||1):1):(w.pos&&w.pos[key]?w.pos[key].z||1:1)));
+function growTo(w,h){const L=$('list');if(w>(parseFloat(L.style.width)||0))L.style.width=w+'px';if(h>(parseFloat(L.style.minHeight)||0))L.style.minHeight=h+'px'}
+function renderBoard(pl,shown){const L=$('list'),key=here||'all',m=items['meta-'+key]||{};let mr=0,mb=0;
+ for(const [id] of shown){const p=pl[id],w=p.w||200;mr=Math.max(mr,p.x+w);mb=Math.max(mb,p.y+w+140)}
+ for(const [id,o] of Object.entries(items)){if(!o.obj||o.type==='view'||o.view!==key)continue;mr=Math.max(mr,o.x+o.w);mb=Math.max(mb,o.y+o.h+30);L.append(objNode(id,o))}
+ L.style.width=Math.max($('wrap').clientWidth-4,m.w||0,mr+120)+'px';L.style.minHeight=Math.max(320,m.h||0,mb+60)+'px';
+ const gw=el('div','⋮'),gh=el('div','⋯');gw.id='gw';gh.id='gh';gw.title='Drag to widen the board';gh.title='Drag to make the board taller';
+ gw.onpointerdown=e=>growDrag(e,'w');gh.onpointerdown=e=>growDrag(e,'h');L.append(gw,gh);renderTools()}
+function growDrag(e,axis){e.preventDefault();const L=$('list'),key=here||'all',sx=e.clientX,sy=e.clientY,w0=L.offsetWidth,h0=L.offsetHeight;let w=w0,h=h0;document.body.style.userSelect='none';
+ const mv=ev=>{if(axis==='w'){w=Math.max($('wrap').clientWidth-4,w0+ev.clientX-sx);L.style.width=w+'px'}else{h=Math.max(320,h0+ev.clientY-sy);L.style.minHeight=h+'px'}};
+ const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);document.body.style.userSelect='';setSize(key,axis==='w'?{w:Math.round(w)}:{h:Math.round(h)})};
+ addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
+function setSize(key,patch){const m=items['meta-'+key]||{obj:true,type:'view',name:'',view:key,at:Date.now()};save('meta-'+key,{...m,...patch})}
+function svgLine(id,o){const NS='http://www.w3.org/2000/svg',mk=(t,a)=>{const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);return n},col=o.color||'var(--fg)';
+ const s=mk('svg',{width:'100%',height:'100%'});s.style.overflow='visible';s.style.display='block';
+ if(o.type==='arrow'){const d=mk('defs',{}),m=mk('marker',{id:'ah'+id,markerWidth:5,markerHeight:5,refX:4,refY:2.5,orient:'auto'}),p=mk('path',{d:'M0,0 L5,2.5 L0,5 z'});p.style.fill=col;m.append(p);d.append(m);s.append(d)}
+ const l=mk('line',{x1:0,y1:'50%',x2:'100%',y2:'50%','stroke-width':3,'stroke-linecap':'round'});l.style.stroke=col;if(o.type==='arrow')l.setAttribute('marker-end',`url(#ah${id})`);s.append(l);return s}
+function objNode(id,o){const li=el('li');li.className='obj'+(o.type==='text'?' t':'')+(id===selId?' sel':'');li.dataset.id=id;
+ Object.assign(li.style,{left:o.x+'px',top:o.y+'px',width:o.w+'px',height:o.h+'px',zIndex:o.z==null?1:o.z});li.style.rotate=(o.rot||0)+'deg';
+ if(o.type==='line'||o.type==='arrow')li.append(svgLine(id,o));
+ else{const sh=el('div'),fill=o.fill||'transparent',t=el('div',o.text||'');sh.className='sh';sh.style.background=fill;
+  sh.style.borderRadius={round:'26px',ellipse:'50%',rect:'6px',sticky:'4px',text:'6px'}[o.type]||'6px';
+  if(o.type==='sticky'){sh.style.border='0';sh.style.boxShadow='0 8px 18px #0003'}
+  t.className='txt';t.style.fontSize=(o.fs||16)+'px';t.style.color=o.color||(fill==='#111210'?'#fff':fill==='transparent'?'var(--fg)':'#111210');
+  sh.append(t);li.append(sh);li.addEventListener('dblclick',e=>{e.stopPropagation();startEdit(id,t)});
+  if(pendingEdit===id){pendingEdit='';setTimeout(()=>startEdit(id,t),0)}}
+ const rz=el('span');rz.className='rz se';rz.onpointerdown=e=>objResize(e,li,id);const rot=el('span');rot.className='rot';rot.onpointerdown=e=>objRotate(e,li,id);li.append(rz,rot);
+ freeMove(li,id,true);return li}
+function select(id){selId=id;document.querySelectorAll('#list li.obj').forEach(n=>n.classList.toggle('sel',n.dataset.id===id));renderTools()}
+function startEdit(id,t){select(id);try{t.contentEditable='plaintext-only'}catch(e){t.contentEditable='true'}t.style.cursor='text';t.focus();
+ const r=document.createRange();r.selectNodeContents(t);const sl=getSelection();sl.removeAllRanges();sl.addRange(r);
+ const done=()=>{t.removeEventListener('blur',done);t.contentEditable='false';const o=items[id];if(!o)return;const txt=t.innerText.replace(/\s+$/,'');
+  if(o.type==='text'&&!txt){selId='';save(id,null);return}if(txt!==(o.text||''))save(id,{...o,text:txt})};
+ t.addEventListener('blur',done);t.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();t.blur()}}}
+function addObj(type){const key=here||'all',d=DEF[type],wr=$('wrap');
+ const x=Math.max(10,Math.round(wr.scrollLeft+wr.clientWidth/2-d.w/2)),y=Math.max(10,Math.round(wr.scrollTop+wr.clientHeight/2-d.h/2)),id='o'+Date.now();
+ const o={obj:true,type,name:'',view:key,x,y,w:d.w,h:d.h,rot:0,z:topZ(key),at:Date.now()};if(d.fs)o.fs=d.fs;if(d.fill)o.fill=d.fill;
+ selId=id;if(type!=='line'&&type!=='arrow')pendingEdit=id;save(id,o)}
+function renderTools(){const box=$('sel'),o=items[selId];if(!o||!o.obj||o.type==='view'){box.hidden=true;box.replaceChildren();return}box.hidden=false;
+ const line=o.type==='line'||o.type==='arrow',parts=[],upd=p=>save(selId,{...items[selId],...p});
+ const sw=(label,list,k)=>{const g=el('span');g.className='grp';g.append(label);for(const c of list){const b=el('button');b.type='button';b.className='sw';b.title=c==='transparent'?'No fill':c;b.style.background=c==='transparent'?'repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/8px 8px':c;b.onclick=()=>upd({[k]:c});g.append(b)}return g};
+ if(!line&&o.type!=='text')parts.push(sw('Fill',SW,'fill'));parts.push(sw(line?'Colour':'Text',TC,'color'));
+ const btn=(t,f)=>{const b=el('button',t);b.type='button';b.onclick=f;parts.push(b)};
+ if(!line){btn('A−',()=>upd({fs:Math.max(8,(items[selId].fs||16)-2)}));btn('A+',()=>upd({fs:Math.min(96,(items[selId].fs||16)+2)}))}
+ btn('Front',()=>upd({z:topZ(o.view)}));btn('Back',()=>upd({z:0}));
+ btn('Duplicate',()=>{const id='o'+Date.now(),c={...items[selId],x:o.x+24,y:o.y+24,at:Date.now(),z:topZ(o.view)};selId=id;save(id,c)});
+ btn('Delete',()=>{const id=selId;selId='';save(id,null)});box.replaceChildren(...parts)}
+function objResize(e,li,id){e.preventDefault();e.stopPropagation();const o=items[id],sx=e.clientX,sy=e.clientY,w0=o.w,h0=o.h,th=(o.rot||0)*Math.PI/180,c=Math.cos(th),sn=Math.sin(th),line=o.type==='line'||o.type==='arrow';let w=w0,h=h0;document.body.style.userSelect='none';
+ const mv=ev=>{const dx=ev.clientX-sx,dy=ev.clientY-sy;w=Math.max(30,w0+dx*c+dy*sn);h=Math.max(line?12:24,h0-dx*sn+dy*c);li.style.width=w+'px';li.style.height=h+'px';growTo(o.x+w+120,o.y+h+60)};
+ const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);document.body.style.userSelect='';save(id,{...items[id],w:Math.round(w),h:Math.round(h)})};
+ addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
+function objRotate(e,li,id){e.preventDefault();e.stopPropagation();const r=li.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let deg=items[id].rot||0;document.body.style.userSelect='none';
+ const mv=ev=>{deg=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI+90;const sn=Math.round(deg/15)*15;if(Math.abs(deg-sn)<4)deg=sn;deg=((Math.round(deg)%360)+360)%360;li.style.rotate=deg+'deg'};
+ const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);document.body.style.userSelect='';save(id,{...items[id],rot:deg})};
+ addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
+function freeMove(li,id,isObj){let sx,sy,ox,oy,sl0,st0,moved=false,last=null,timer=0;const W=()=>$('wrap');
+ li.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false}},true);
+ li.querySelectorAll('img,a').forEach(x=>x.draggable=false);
+ li.addEventListener('pointerdown',e=>{if(e.button||e.target.closest('label,a,.rz,.rot')||(isObj&&e.target.isContentEditable))return;
+  if(isObj)select(id);moved=false;last=null;sx=e.clientX;sy=e.clientY;ox=li.offsetLeft;oy=li.offsetTop;sl0=W().scrollLeft;st0=W().scrollTop;
+  const pos=()=>({x:Math.max(0,ox+last.clientX-sx+W().scrollLeft-sl0),y:Math.max(0,oy+last.clientY-sy+W().scrollTop-st0)});
+  const put=()=>{if(!last)return;const p=pos();li.style.left=p.x+'px';li.style.top=p.y+'px';growTo(p.x+li.offsetWidth+120,p.y+li.offsetHeight+60)};
+  const mv=ev=>{last=ev;if(!moved&&Math.hypot(ev.clientX-sx,ev.clientY-sy)<6)return;
+   if(!moved){moved=true;li.classList.add('lift');li.style.pointerEvents='none';li.style.zIndex=99999;document.body.style.userSelect='none';
+    timer=setInterval(()=>{if(!last)return;const r=W().getBoundingClientRect(),w=W();
+     if(last.clientY>r.bottom-60)w.scrollTop+=16;else if(last.clientY<r.top+60)w.scrollTop-=16;
+     if(last.clientX>r.right-60)w.scrollLeft+=16;else if(last.clientX<r.left+60)w.scrollLeft-=16;put()},16)}
+   put();if(!isObj){document.querySelectorAll('.oi').forEach(n=>n.classList.remove('oi'));const c=chipAt(ev);if(c)c.classList.add('oi')}};
+  const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);clearInterval(timer);document.body.style.userSelect='';li.style.pointerEvents='';
+   if(!moved)return;const c=!isObj&&ev.type==='pointerup'?chipAt(ev):null;clearDrag();
+   const key=here||'all',p=last?pos():{x:ox,y:oy};p.x=Math.round(p.x);p.y=Math.round(p.y);
+   if(isObj){save(id,{...items[id],x:p.x,y:p.y});return}
+   const frozen=freezeOthers(id,key);
+   if(c){if(frozen.length)saveMany(frozen);dropOnCat({kind:'item',id},c.dataset.id,'in');render();return}
+   saveMany([...frozen,[id,{...items[id],pos:{...(items[id].pos||{}),[key]:{...((items[id].pos&&items[id].pos[key])||curPlace[id]||{}),x:p.x,y:p.y,z:topZ(key)}}}]])};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)})}
 function flip(nodes,change){const before=new Map(nodes.map(n=>[n,n.getBoundingClientRect()]));change();
  for(const [n,b] of before){const a=n.getBoundingClientRect(),dx=b.left-a.left,dy=b.top-a.top;if(!dx&&!dy)continue;
   n.style.transition='none';n.style.transform=`translate(${dx}px,${dy}px)`;void n.offsetWidth;n.style.transition='transform .18s ease';n.style.transform='';
@@ -245,6 +344,11 @@ function itemDnd(li,id){dragSrc(li,id,'item');
 $('all').ondragover=e=>{if(!dragging)return;e.preventDefault();$('all').classList.add('oi')};
 $('all').ondragleave=()=>$('all').classList.remove('oi');
 $('all').ondrop=e=>{if(!dragging)return;e.preventDefault();const d=dragging;dragging=null;clearDrag();dropOnCat(d,'','in')};
+document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>addObj(b.dataset.add));
+$('bw').onclick=()=>setSize(here||'all',{w:$('list').offsetWidth+400});$('bh').onclick=()=>setSize(here||'all',{h:$('list').offsetHeight+400});
+$('wrap').addEventListener('pointerdown',e=>{if(e.target===$('list')||e.target===$('wrap'))select('')});
+addEventListener('keydown',e=>{if(!free||$('dlg').open||e.target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+ if(e.key==='Delete'&&selId){const id=selId;selId='';save(id,null)}else if(e.key==='Escape')select('')});
 $('all').dataset.id='';$('mode').onclick=()=>{free=!free;try{localStorage.setItem('wtbFree',free?'1':'0')}catch(e){}render()};
 $('q').oninput=$('sort').onchange=$('hide').onchange=()=>render();
 $('nf').onsubmit=e=>{e.preventDefault();const name=$('nn').value.trim();if(!name||$('addc').disabled)return;$('ndlg').close();save('c'+Date.now(),{name,cat:true,at:Date.now(),parent:newParent})};
