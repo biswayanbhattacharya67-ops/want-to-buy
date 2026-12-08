@@ -55,9 +55,10 @@ li,#tops button,#subs button{cursor:grab}.edit,#tops button,#subs button,#all{us
 #list.free li{position:absolute;width:200px;touch-action:none;user-select:none;-webkit-user-select:none}
 li.lift{box-shadow:0 18px 40px #0005;scale:1.04;cursor:grabbing;transition:none}#list.free li.lift .edit{cursor:grabbing}
 #mode{background:var(--soft)}
-#mode{display:none}
+#mode{background:var(--soft)}
 .lifted{background:var(--card);border-radius:26px;padding-bottom:6px;position:fixed!important;margin:0!important;z-index:9999;pointer-events:none;box-shadow:0 18px 40px #0005;scale:1.06;cursor:grabbing;transition:none}
 .ph{border:2px dashed var(--mut)!important;background:transparent!important;box-shadow:none!important;flex:none;border-radius:20px}li.ph{border-radius:26px}
+.rz{position:absolute;bottom:-7px;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--fg);display:none;z-index:2}.rz.sw{left:-7px;cursor:nesw-resize}.rz.se{right:-7px;cursor:nwse-resize}#list.free li:hover .rz{display:block}
 </style></head><body><main>
 <header><h1>Want to Buy</h1>
 <button type="button" id="all" aria-label="All items" title="All">▦</button><button class="add" id="fab" type="button">+ Add</button></header>
@@ -75,7 +76,7 @@ li.lift{box-shadow:0 18px 40px #0005;scale:1.04;cursor:grabbing;transition:none}
 <dialog id="rdlg" aria-label="Rename category"><form id="rf"><input class="w" id="rn" required maxlength="80" aria-label="Category name"><button class="add w">Save name</button></form></dialog>
 <p><button type="button" id="bk">Back up</button> <button type="button" id="rs">Restore backup</button><input type="file" id="rf2" accept=".json" hidden></p>
 </main><script>
-const $=i=>document.getElementById(i);let free=false;
+const $=i=>document.getElementById(i);let free=false;try{free=localStorage.getItem('wtbFree')==='1'}catch(e){}
 let curPlace={},curShown=[],dragging=null,curOrder=[],newParent='',items={},col=null,here='';
 function local(){try{items=JSON.parse(localStorage.getItem('wish'))||{}}catch(e){}$('s').textContent='Saved only in this browser.';ready()}
 function ready(){$('add').disabled=$('addc').disabled=false;render()}
@@ -115,9 +116,9 @@ function render(){
  const shown=a.filter(([,v])=>v.name.toLowerCase().includes(q)&&!($('hide').checked&&v.done)).sort(cmp);
  const plus=el('button','+ Category');plus.type='button';plus.className='plus';plus.onclick=()=>{newParent='';$('nn').value='';$('ndlg').showModal()};$('tops').append(plus);
  if(here){const sub=el('button','+ Sub-category');sub.type='button';sub.onclick=()=>{newParent=here;$('nn').value='';$('ndlg').showModal()};$('tools').prepend(sub)}
- $('list').className=free?'free':'';$('mode').textContent=free?'✥ Free layout':'▦ Grid layout';
- $('hint').textContent=free?'Drag cards anywhere, or drop one on a category':'Press and drag to rearrange, or drop one on a category';
- const pl=free?freePlace(shown):{};curPlace=pl;curShown=shown.map(x=>x[0]);$('list').style.minHeight=free?Math.max(320,...shown.map(([id])=>pl[id].y+330))+'px':'';
+ $('list').className=free?'free':'';$('mode').textContent=free?'▦ Switch to grid':'✥ Switch to free layout';
+ $('hint').textContent=free?'Drag cards anywhere, resize from the corners, or drop one on a category':'Press and drag to rearrange, or drop one on a category';
+ const pl=free?freePlace(shown):{};curPlace=pl;curShown=shown.map(x=>x[0]);$('list').style.minHeight=free?Math.max(320,...shown.map(([id])=>pl[id].y+(pl[id].w||200)+140))+'px':'';
  $('list').replaceChildren(...shown.map(([id,v])=>{
   const li=el('li');
   const c=el('input'),d=el('div',v.name),m=el('small');li.className=v.done?'done':'';
@@ -128,7 +129,9 @@ function render(){
    const k=el('a',(host.startsWith('amzn.')?'amazon':host.split('.')[0])+' ↗');k.href=u;k.title=u;k.target='_blank';k.rel='noopener';shops.append(k)}
   d.append(shops);
   const has=/^data:image\//.test(v.img),p=el(has?'img':'span',has?null:'+ photo');p.className=has?'pic':'pic none';if(has){p.src=v.img;p.alt=v.name}
-  const lab=el('label');c.title='Bought';lab.append(c);const ed=el('button');ed.className='edit';ed.ariaLabel='Edit '+v.name;ed.append(p);ed.onclick=()=>openForm(id);li.append(ed,d,lab);li.dataset.id=id;li.dataset.sort='1';lift(li,id,'item');return li}))}
+  const lab=el('label');c.title='Bought';lab.append(c);const ed=el('button');ed.className='edit';ed.ariaLabel='Edit '+v.name;ed.append(p);ed.onclick=()=>openForm(id);li.append(ed,d,lab);if(free){const p=pl[id];li.style.left=p.x+'px';li.style.top=p.y+'px';li.style.zIndex=p.z||1;li.style.width=(p.w||200)+'px';
+  for(const side of ['sw','se']){const h=el('span');h.className='rz '+side;h.onpointerdown=e=>startResize(e,li,id,side);li.append(h)}
+  freeDrag(li,id)}else{li.dataset.id=id;li.dataset.sort='1';lift(li,id,'item')}return li}))}
 async function shrink(file){
  const bmp=await createImageBitmap(file),cv=el('canvas');let size=480,out;
  do{const k=Math.min(1,size/Math.max(bmp.width,bmp.height));cv.width=Math.max(1,bmp.width*k);cv.height=Math.max(1,bmp.height*k);
@@ -141,7 +144,40 @@ function setFile(f){if(!f||!f.type.startsWith('image/'))return false;const t=new
 $('drop').onclick=()=>$('i').click();$('i').onchange=()=>{const f=$('i').files[0];if(f)setFile(f)};
 $('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('i').click()}};
 
+function freePlace(list){const key=here||'all',W=Math.max(220,$('list').clientWidth),colN=Math.max(1,Math.floor((W-10)/220)),out={},placed=[];
+ for(const [id,v] of list){const p=v.pos&&v.pos[key];if(p){out[id]=p;placed.push(p)}}
+ let n=0;for(const [id] of list){if(out[id])continue;
+  for(;;n++){const x=10+(n%colN)*220,y=10+Math.floor(n/colN)*310;if(!placed.some(q=>Math.abs(q.x-x)<205&&Math.abs(q.y-y)<300)){out[id]={x,y,z:1};placed.push(out[id]);n++;break}}}
+ return out}
+const freezeOthers=(id,key)=>curShown.filter(i=>i!==id&&items[i]&&!(items[i].pos&&items[i].pos[key])).map(i=>[i,{...items[i],pos:{...(items[i].pos||{}),[key]:{...curPlace[i]}}}]);
+function startResize(e,li,id,side){e.preventDefault();e.stopPropagation();
+ const key=here||'all',sx=e.clientX,w0=li.offsetWidth,x0=li.offsetLeft;let w=w0,x=x0;document.body.style.userSelect='none';
+ const mv=ev=>{const dx=ev.clientX-sx;if(side==='se'){w=Math.min(640,Math.max(120,w0+dx));x=x0}else{w=Math.min(640,Math.max(120,w0-dx));x=Math.max(0,x0+(w0-w))}
+  li.style.width=w+'px';li.style.left=x+'px';const L=$('list');if(li.offsetTop+w+140>(parseFloat(L.style.minHeight)||0))L.style.minHeight=(li.offsetTop+w+140)+'px'};
+ const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);document.body.style.userSelect='';
+  const old=(items[id].pos&&items[id].pos[key])||curPlace[id]||{};
+  saveMany([...freezeOthers(id,key),[id,{...items[id],pos:{...(items[id].pos||{}),[key]:{...old,x:Math.round(x),y:li.offsetTop,w:Math.round(w)}}}]])};
+ addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
 const chipAt=ev=>{const n=document.elementFromPoint(ev.clientX,ev.clientY);return n&&n.closest('#tops button:not(.plus),#subs button,#all')};
+function freeDrag(li,id){let sx,sy,ox,oy,s0,moved=false,last=null,timer=0;
+ li.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false}},true);
+ li.querySelectorAll('img,a').forEach(x=>x.draggable=false);
+ li.onpointerdown=e=>{if(e.button||e.target.closest('label,a'))return;moved=false;last=null;sx=e.clientX;sy=e.clientY;ox=li.offsetLeft;oy=li.offsetTop;s0=scrollY;
+  const put=()=>{if(!last)return;const x=Math.max(0,ox+last.clientX-sx),y=Math.max(0,oy+last.clientY-sy+scrollY-s0);li.style.left=x+'px';li.style.top=y+'px';
+   const L=$('list');if(y+330>(parseFloat(L.style.minHeight)||0))L.style.minHeight=(y+330)+'px'};
+  const mv=ev=>{last=ev;if(!moved&&Math.hypot(ev.clientX-sx,ev.clientY-sy)<6)return;
+   if(!moved){moved=true;li.classList.add('lift');li.style.pointerEvents='none';li.style.zIndex=99999;document.body.style.userSelect='none';
+    timer=setInterval(()=>{if(!last)return;if(last.clientY>innerHeight-70)scrollBy(0,16);else if(last.clientY<70&&scrollY>0)scrollBy(0,-16);put()},16)}
+   put();document.querySelectorAll('.oi').forEach(n=>n.classList.remove('oi'));const c=chipAt(ev);if(c)c.classList.add('oi')};
+  const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);clearInterval(timer);document.body.style.userSelect='';li.style.pointerEvents='';
+   if(!moved)return;const c=ev.type==='pointerup'?chipAt(ev):null;clearDrag();
+   const key=here||'all',W=$('list').clientWidth;
+   const frozen=curShown.filter(i=>i!==id&&items[i]&&!(items[i].pos&&items[i].pos[key])).map(i=>[i,{...items[i],pos:{...(items[i].pos||{}),[key]:{...curPlace[i]}}}]);
+   if(c){if(frozen.length)saveMany(frozen);dropOnCat({kind:'item',id},c.dataset.id,'in');render();return}
+   const z=1+Math.max(1,...Object.values(items).map(w=>w.pos&&w.pos[key]?w.pos[key].z||1:1));
+   const x=Math.round(Math.min(Math.max(0,ox+ev.clientX-sx),Math.max(0,W-200))),y=Math.round(Math.max(0,oy+ev.clientY-sy+scrollY-s0));
+   saveMany([...frozen,[id,{...items[id],pos:{...(items[id].pos||{}),[key]:{...((items[id].pos&&items[id].pos[key])||curPlace[id]||{}),x,y,z}}}]])};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}}
 function flip(nodes,change){const before=new Map(nodes.map(n=>[n,n.getBoundingClientRect()]));change();
  for(const [n,b] of before){const a=n.getBoundingClientRect(),dx=b.left-a.left,dy=b.top-a.top;if(!dx&&!dy)continue;
   n.style.transition='none';n.style.transform=`translate(${dx}px,${dy}px)`;void n.offsetWidth;n.style.transition='transform .18s ease';n.style.transform='';
