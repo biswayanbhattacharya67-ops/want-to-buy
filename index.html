@@ -84,6 +84,7 @@ li.obj.t{height:auto!important;min-height:38px}li.obj.t .sh{height:auto;display:
 li.obj.t:hover .sh{border-color:var(--mut)}li.obj.t.editing .sh{border:2px solid #2f6fed;background:var(--card)}
 .txt[contenteditable=plaintext-only]:empty::before,.txt[contenteditable=true]:empty::before{content:'Type here…';color:var(--mut);font-weight:400}
 .mvh{display:none;position:absolute;top:-25px;left:0;background:#2f6fed;color:#fff;font-size:11px;padding:2px 8px;border-radius:9px;cursor:grab;z-index:3;white-space:nowrap}li.obj.sel .mvh{display:block}
+#wrap.free{touch-action:pan-x pan-y}
 </style></head><body><main>
 <header><h1>Want to Buy</h1>
 <button type="button" id="all" aria-label="All items" title="All">▦</button><button class="add" id="fab" type="button">+ Add</button></header>
@@ -91,10 +92,10 @@ li.obj.t:hover .sh{border-color:var(--mut)}li.obj.t.editing .sh{border:2px solid
 <nav class="row" id="tops" aria-label="Categories"></nav><nav class="row" id="subs" aria-label="Sub-categories"></nav><div id="tools"></div><div id="bar"><input id="q" type="search" placeholder="Search items" aria-label="Search items"><select id="sort" aria-label="Sort"><option value="manual">Manual order (drag)</option><option value="new">Newest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="name">Name</option></select><label><input type="checkbox" id="hide">Hide bought</label><button type="button" id="mode"></button><span id="hint">Drag cards and categories to rearrange</span></div>
 <div id="board" hidden><span class="grp"><b>Insert</b></span>
 <button type="button" data-add="text">T Text box</button><button type="button" data-add="rect">▭ Rectangle</button><button type="button" data-add="round">▢ Rounded</button><button type="button" data-add="ellipse">◯ Ellipse</button><button type="button" data-add="sticky">🗒 Sticky note</button><button type="button" data-add="line">╱ Line</button><button type="button" data-add="arrow">➜ Arrow</button><button type="button" data-add="vline">│ Vertical line</button><button type="button" data-add="varrow">⬇ Vertical arrow</button>
-<span class="grp sep"><b>Board</b></span><button type="button" id="isp" title="Shortcut: hold Shift and drag anywhere on the board. Or click, then drag down or right to push everything after it away (drag up/left to close gaps)">⇳ Insert space</button><button type="button" id="bw">↔ Wider</button><button type="button" id="bh">↕ Taller</button>
+<span class="grp sep"><b>Zoom</b></span><button type="button" id="zo" title="Zoom out">−</button><button type="button" id="zl" title="Reset to 100%. Pinch or Ctrl+scroll also zooms">100%</button><button type="button" id="zi" title="Zoom in">＋</button><span class="grp sep"><b>Board</b></span><button type="button" id="isp" title="Shortcut: hold Shift and drag anywhere on the board. Or click, then drag down or right to push everything after it away (drag up/left to close gaps)">⇳ Insert space</button><button type="button" id="bw">↔ Wider</button><button type="button" id="bh">↕ Taller</button>
 <span id="sel" hidden></span><span id="tip" class="grp" style="color:#2f6fed"></span></div>
 <div id="wrap"><ul id="list"></ul></div><p id="s" role="status"></p>
-<p><small id="ver" style="color:var(--mut)">Version 19 · board with shapes and text</small></p>
+<p><small id="ver" style="color:var(--mut)">Version 20 · board with shapes and text</small></p>
 
 <dialog id="dlg" aria-label="Add"><form id="f"><select class="w" id="cat" aria-label="Category"></select><input class="w" id="n" placeholder="What do you want?" required maxlength="200">
 <textarea class="w" id="l" rows="3" aria-label="Buy links" placeholder="Buy links (optional), one per line"></textarea><input id="p" type="number" min="0" step="any" placeholder="₹ Price">
@@ -106,7 +107,7 @@ li.obj.t:hover .sh{border-color:var(--mut)}li.obj.t.editing .sh{border:2px solid
 <dialog id="rdlg" aria-label="Rename category"><form id="rf"><input class="w" id="rn" required maxlength="80" aria-label="Category name"><button class="add w">Save name</button></form></dialog>
 <p><button type="button" id="bk">Back up</button> <button type="button" id="rs">Restore backup</button><input type="file" id="rf2" accept=".json" hidden></p>
 </main><script>
-const $=i=>document.getElementById(i);let free=false;try{free=localStorage.getItem('wtbFree')==='1'}catch(e){}
+const $=i=>document.getElementById(i);let Z=1;try{Z=Math.max(.25,Math.min(3,parseFloat(localStorage.getItem('wtbZoom'))||1))}catch(e){}let free=false;try{free=localStorage.getItem('wtbFree')==='1'}catch(e){}
 let curPlace={},curShown=[],dragging=null,curOrder=[],newParent='',items={},col=null,here='';
 function local(){try{items=JSON.parse(localStorage.getItem('wish'))||{}}catch(e){}$('s').textContent='Saved only in this browser.';ready()}
 function ready(){$('add').disabled=$('addc').disabled=false;render()}
@@ -156,7 +157,7 @@ function render(){
  if(here){const sub=el('button','+ Sub-category');sub.type='button';sub.onclick=()=>{newParent=here;$('nn').value='';$('ndlg').showModal()};$('tools').prepend(sub)}
  $('list').className=free?'free':'';$('wrap').className=free?'free':'';$('board').hidden=!free;if(!free&&spaceMode)setSpace(false);$('mode').textContent=free?'▦ Switch to grid':'✥ Switch to free layout';
  $('hint').textContent=free?'Drag cards anywhere, resize from the corners, or drop one on a category':'Press and drag to rearrange, or drop one on a category';
- const pl=free?freePlace(shown):{};curPlace=pl;curShown=shown.map(x=>x[0]);if(!free){$('list').style.width='';$('list').style.minHeight=''}
+ const pl=free?freePlace(shown):{};curPlace=pl;curShown=shown.map(x=>x[0]);if(!free){$('list').style.width='';$('list').style.minHeight='';$('list').style.transform=''}
  $('list').replaceChildren(...shown.map(([id,v])=>{
   const li=el('li');
   const c=el('input'),d=el('div',v.name),m=el('small');li.className=v.done?'done':'';
@@ -182,7 +183,7 @@ function setFile(f){if(!f||!f.type.startsWith('image/'))return false;const t=new
 $('drop').onclick=()=>$('i').click();$('i').onchange=()=>{const f=$('i').files[0];if(f)setFile(f)};
 $('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('i').click()}};
 
-function freePlace(list){const key=here||'all',W=Math.max(220,$('wrap').clientWidth),colN=Math.max(1,Math.floor((W-10)/220)),out={},placed=[];
+function freePlace(list){const key=here||'all',W=Math.max(220,$('wrap').clientWidth/Z),colN=Math.max(1,Math.floor((W-10)/220)),out={},placed=[];
  for(const [id,v] of list){const p=v.pos&&v.pos[key];if(p){out[id]=p;placed.push(p)}}
  let n=0;for(const [id] of list){if(out[id])continue;
   for(;;n++){const x=10+(n%colN)*220,y=10+Math.floor(n/colN)*310;if(!placed.some(q=>Math.abs(q.x-x)<205&&Math.abs(q.y-y)<300)){out[id]={x,y,z:1};placed.push(out[id]);n++;break}}}
@@ -190,7 +191,7 @@ function freePlace(list){const key=here||'all',W=Math.max(220,$('wrap').clientWi
 const freezeOthers=(id,key)=>curShown.filter(i=>i!==id&&items[i]&&!(items[i].pos&&items[i].pos[key])).map(i=>[i,{...items[i],pos:{...(items[i].pos||{}),[key]:{...curPlace[i]}}}]);
 function startResize(e,li,id,side){e.preventDefault();e.stopPropagation();
  const key=here||'all',sx=e.clientX,w0=li.offsetWidth,x0=li.offsetLeft;let w=w0,x=x0;document.body.style.userSelect='none';
- const mv=ev=>{const dx=ev.clientX-sx;if(side==='se'){w=Math.min(640,Math.max(120,w0+dx));x=x0}else{w=Math.min(640,Math.max(120,w0-dx));x=Math.max(0,x0+(w0-w))}
+ const mv=ev=>{const dx=(ev.clientX-sx)/Z;if(side==='se'){w=Math.min(640,Math.max(120,w0+dx));x=x0}else{w=Math.min(640,Math.max(120,w0-dx));x=Math.max(0,x0+(w0-w))}
   li.style.width=w+'px';li.style.left=x+'px';growTo(x+w+120,li.offsetTop+w+140)};
  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);document.body.style.userSelect='';
   const old=(items[id].pos&&items[id].pos[key])||curPlace[id]||{};
@@ -225,11 +226,11 @@ function growTo(w,h){const L=$('list');if(w>(parseFloat(L.style.width)||0))L.sty
 function renderBoard(pl,shown){const L=$('list'),key=here||'all',m=items['meta-'+key]||{};let mr=0,mb=0;
  for(const [id] of shown){const p=pl[id],w=p.w||200;mr=Math.max(mr,p.x+w);mb=Math.max(mb,p.y+w+140)}
  for(const [id,o] of Object.entries(items)){if(!o.obj||o.type==='view'||o.view!==key)continue;mr=Math.max(mr,o.x+o.w);mb=Math.max(mb,o.y+o.h+30);L.append(objNode(id,o))}
- L.style.width=Math.max($('wrap').clientWidth-4,m.w||0,mr+120)+'px';L.style.minHeight=Math.max(320,m.h||0,mb+60)+'px';
+ L.style.transformOrigin='0 0';L.style.transform=Z===1?'':'scale('+Z+')';L.style.width=Math.max($('wrap').clientWidth/Z-4,m.w||0,mr+120)+'px';L.style.minHeight=Math.max(320,m.h||0,mb+60)+'px';
  const gw=el('div','⋮'),gh=el('div','⋯');gw.id='gw';gh.id='gh';gw.title='Drag to widen the board';gh.title='Drag to make the board taller';
  gw.onpointerdown=e=>growDrag(e,'w');gh.onpointerdown=e=>growDrag(e,'h');L.append(gw,gh);renderTools()}
 function growDrag(e,axis){e.preventDefault();const L=$('list'),key=here||'all',sx=e.clientX,sy=e.clientY,w0=L.offsetWidth,h0=L.offsetHeight;let w=w0,h=h0;document.body.style.userSelect='none';
- const mv=ev=>{if(axis==='w'){w=Math.max($('wrap').clientWidth-4,w0+ev.clientX-sx);L.style.width=w+'px'}else{h=Math.max(320,h0+ev.clientY-sy);L.style.minHeight=h+'px'}};
+ const mv=ev=>{if(axis==='w'){w=Math.max($('wrap').clientWidth/Z-4,w0+(ev.clientX-sx)/Z);L.style.width=w+'px'}else{h=Math.max(320,h0+(ev.clientY-sy)/Z);L.style.minHeight=h+'px'}};
  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);document.body.style.userSelect='';setSize(key,axis==='w'?{w:Math.round(w)}:{h:Math.round(h)})};
  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
 function setSize(key,patch){const m=items['meta-'+key]||{obj:true,type:'view',name:'',view:key,at:Date.now()};save('meta-'+key,{...m,...patch})}
@@ -261,7 +262,7 @@ function magnet(selfId,mx,my){const key=here||'all',R1=16,R2=10;let best=null,bd
  return best}
 function lineEnd(e,li,id,side){e.preventDefault();e.stopPropagation();const o=items[id],L=$('list'),th=(o.rot||0)*Math.PI/180,cx=o.x+o.w/2,cy=o.y+o.h/2,hx=Math.cos(th)*o.w/2,hy=Math.sin(th)*o.w/2;
  const F=side==='a'?{x:cx+hx,y:cy+hy}:{x:cx-hx,y:cy-hy};let st={x:o.x,y:o.y,w:o.w,rot:o.rot||0};document.body.style.userSelect='none';const snp=el('div');snp.className='snp';snp.style.display='none';L.append(snp);
- const mv=ev=>{const R=L.getBoundingClientRect();let mx=ev.clientX-R.left,my=ev.clientY-R.top;
+ const mv=ev=>{const R=L.getBoundingClientRect();let mx=(ev.clientX-R.left)/Z,my=(ev.clientY-R.top)/Z;
   const mg=magnet(id,mx,my);snp.style.display=mg?'block':'none';
   if(mg){mx=mg.x;my=mg.y;snp.style.left=mx-9+'px';snp.style.top=my-9+'px'}
   else{let a=Math.atan2(my-F.y,mx-F.x);const d=Math.hypot(mx-F.x,my-F.y);if(ev.shiftKey)a=Math.round(a/(Math.PI/12))*(Math.PI/12);else{const q=Math.PI/2,n=Math.round(a/q)*q;if(Math.abs(a-n)<0.12)a=n}mx=F.x+d*Math.cos(a);my=F.y+d*Math.sin(a)}
@@ -280,7 +281,7 @@ function startEdit(id,t){select(id);const li0=t.closest('li');li0.classList.add(
   if(o.type==='text'&&!txt){selId='';save(id,null);return}if(txt!==(o.text||''))save(id,{...o,text:txt,...(o.type==='text'?{h:Math.round(li0.offsetHeight)}:{})})};
  t.addEventListener('blur',done);t.onkeydown=e=>{if(e.key==='Escape'||(e.key==='Enter'&&(e.ctrlKey||e.metaKey))){e.stopPropagation();e.preventDefault();t.blur()}}}
 function addObj(t0,pos){const key=here||'all',vert=t0[0]==='v',type=vert?t0.slice(1):t0,d=DEF[type],wr=$('wrap');
- const x=pos?Math.max(0,Math.round(pos.x)):Math.max(10,Math.round(wr.scrollLeft+wr.clientWidth/2-d.w/2)),y=pos?Math.max(0,Math.round(pos.y)):Math.max(10,Math.round(wr.scrollTop+wr.clientHeight/2-d.h/2)),id='o'+Date.now();
+ const x=pos?Math.max(0,Math.round(pos.x)):Math.max(10,Math.round((wr.scrollLeft+wr.clientWidth/2)/Z-d.w/2)),y=pos?Math.max(0,Math.round(pos.y)):Math.max(10,Math.round((wr.scrollTop+wr.clientHeight/2)/Z-d.h/2)),id='o'+Date.now();
  const o={obj:true,type,name:'',view:key,x,y,w:d.w,h:d.h,rot:vert?90:0,z:topZ(key),at:Date.now()};if(d.fs)o.fs=d.fs;if(d.fill)o.fill=d.fill;
  selId=id;if(type!=='line'&&type!=='arrow')pendingEdit=id;save(id,o)}
 function renderTools(){const box=$('sel'),o=items[selId];if(!o||!o.obj||o.type==='view'){box.hidden=true;box.replaceChildren();return}box.hidden=false;
@@ -293,7 +294,7 @@ function renderTools(){const box=$('sel'),o=items[selId];if(!o||!o.obj||o.type==
  btn('Duplicate',()=>{const id='o'+Date.now(),c={...items[selId],x:o.x+24,y:o.y+24,at:Date.now(),z:topZ(o.view)};selId=id;save(id,c)});
  btn('Delete',()=>{const id=selId;selId='';save(id,null)});box.replaceChildren(...parts)}
 function objResize(e,li,id){e.preventDefault();e.stopPropagation();const o=items[id],sx=e.clientX,sy=e.clientY,w0=o.w,h0=o.h,th=(o.rot||0)*Math.PI/180,c=Math.cos(th),sn=Math.sin(th),line=o.type==='line'||o.type==='arrow';let w=w0,h=h0;document.body.style.userSelect='none';
- const mv=ev=>{const dx=ev.clientX-sx,dy=ev.clientY-sy;w=Math.max(30,w0+dx*c+dy*sn);h=Math.max(line?12:24,h0-dx*sn+dy*c);li.style.width=w+'px';li.style.height=h+'px';growTo(o.x+w+120,o.y+h+60)};
+ const mv=ev=>{const dx=(ev.clientX-sx)/Z,dy=(ev.clientY-sy)/Z;w=Math.max(30,w0+dx*c+dy*sn);h=Math.max(line?12:24,h0-dx*sn+dy*c);li.style.width=w+'px';li.style.height=h+'px';growTo(o.x+w+120,o.y+h+60)};
  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);document.body.style.userSelect='';save(id,{...items[id],w:Math.round(w),h:Math.round(o.type==='text'?li.offsetHeight:h)})};
  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
 function objRotate(e,li,id){e.preventDefault();e.stopPropagation();const r=li.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let deg=items[id].rot||0;document.body.style.userSelect='none';
@@ -305,7 +306,7 @@ function freeMove(li,id,isObj){let sx,sy,ox,oy,sl0,st0,moved=false,last=null,tim
  li.querySelectorAll('img,a').forEach(x=>x.draggable=false);
  li.addEventListener('pointerdown',e=>{if(e.button||e.target.closest('label,a,.rz,.rot')||(isObj&&e.target.isContentEditable))return;
   if(isObj){li._wasSel=selId===id;select(id)}li._drag=false;moved=false;last=null;sx=e.clientX;sy=e.clientY;ox=li.offsetLeft;oy=li.offsetTop;sl0=W().scrollLeft;st0=W().scrollTop;
-  const pos=()=>({x:Math.max(0,ox+last.clientX-sx+W().scrollLeft-sl0),y:Math.max(0,oy+last.clientY-sy+W().scrollTop-st0)});
+  const pos=()=>({x:Math.max(0,ox+(last.clientX-sx+W().scrollLeft-sl0)/Z),y:Math.max(0,oy+(last.clientY-sy+W().scrollTop-st0)/Z)});
   const put=()=>{if(!last)return;const p=pos();li.style.left=p.x+'px';li.style.top=p.y+'px';growTo(p.x+li.offsetWidth+120,p.y+li.offsetHeight+60)};
   const mv=ev=>{last=ev;if(!moved&&Math.hypot(ev.clientX-sx,ev.clientY-sy)<6)return;
    if(!moved){moved=true;li.classList.add('lift');li.style.pointerEvents='none';li.style.zIndex=99999;document.body.style.userSelect='none';
@@ -389,8 +390,8 @@ $('all').ondrop=e=>{if(!dragging)return;e.preventDefault();const d=dragging;drag
 let armText=false;
 function setArm(on){armText=on;$('wrap').classList.toggle('arm',on);document.querySelector('[data-add=text]').classList.toggle('on',on);$('tip').textContent=on?'Click anywhere on the board to place the text box, then just type. Esc cancels.':'';if(on){setSpace(false);select('')}}
 document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{if(b.dataset.add==='text')setArm(!armText);else{setArm(false);addObj(b.dataset.add)}});
-$('wrap').addEventListener('pointerdown',e=>{if(!free||!armText||e.button||e.target.closest('#gw,#gh'))return;e.preventDefault();e.stopPropagation();const R=$('list').getBoundingClientRect();setArm(false);addObj('text',{x:e.clientX-R.left,y:e.clientY-R.top})},true);
-$('wrap').addEventListener('dblclick',e=>{if(!free||spaceMode||(e.target!==$('list')&&e.target!==$('wrap')))return;const R=$('list').getBoundingClientRect();addObj('text',{x:e.clientX-R.left,y:e.clientY-R.top})});
+$('wrap').addEventListener('pointerdown',e=>{if(!free||!armText||e.button||e.target.closest('#gw,#gh'))return;e.preventDefault();e.stopPropagation();const R=$('list').getBoundingClientRect();setArm(false);addObj('text',{x:(e.clientX-R.left)/Z,y:(e.clientY-R.top)/Z})},true);
+$('wrap').addEventListener('dblclick',e=>{if(!free||spaceMode||(e.target!==$('list')&&e.target!==$('wrap')))return;const R=$('list').getBoundingClientRect();addObj('text',{x:(e.clientX-R.left)/Z,y:(e.clientY-R.top)/Z})});
 $('bw').onclick=()=>setSize(here||'all',{w:$('list').offsetWidth+400});$('bh').onclick=()=>setSize(here||'all',{h:$('list').offsetHeight+400});
 $('wrap').addEventListener('pointerdown',e=>{if(e.target===$('list')||e.target===$('wrap'))select('')});
 addEventListener('keydown',e=>{if(!free||$('dlg').open||e.target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
@@ -398,9 +399,9 @@ addEventListener('keydown',e=>{if(!free||$('dlg').open||e.target.isContentEditab
 let spaceMode=false;
 function setSpace(on){if(on&&armText)setArm(false);spaceMode=on;$('isp').classList.toggle('on',on);$('wrap').classList.toggle('space',on);if(on)select('')}
 $('wrap').addEventListener('pointerdown',e=>{if(!free||!(spaceMode||e.shiftKey)||e.button||e.target.closest('#gw,#gh'))return;e.preventDefault();e.stopPropagation();
- const L=$('list'),R=L.getBoundingClientRect(),px=e.clientX-R.left,py=e.clientY-R.top,key=here||'all';let axis='',d=0;
+ const L=$('list'),R=L.getBoundingClientRect(),px=(e.clientX-R.left)/Z,py=(e.clientY-R.top)/Z,key=here||'all';let axis='',d=0;
  const gv=el('div'),gh=el('div'),tip=el('div');gv.className='spg v';gh.className='spg h';tip.className='spt';gv.style.top=py+'px';gh.style.left=px+'px';L.append(gv,gh,tip);
- const mv=ev=>{const dx=ev.clientX-e.clientX,dy=ev.clientY-e.clientY;if(Math.hypot(dx,dy)<4){axis='';d=0;tip.textContent='';return}
+ const mv=ev=>{const dx=(ev.clientX-e.clientX)/Z,dy=(ev.clientY-e.clientY)/Z;if(Math.hypot(dx,dy)*Z<4){axis='';d=0;tip.textContent='';return}
   axis=Math.abs(dy)>=Math.abs(dx)?'y':'x';d=Math.round(axis==='y'?dy:dx);
   if(axis==='y'){gv.style.borderTopStyle='solid';gh.style.display='none';gv.style.display='block';gv.style.top=py+'px';tip.style.left=px+10+'px';tip.style.top=(py+Math.max(-30,Math.min(d,0))+(d>0?d:0)/1)+'px';gv.style.height='0';}
   else{gh.style.display='block';gv.style.display='none';tip.style.left=(px+d+8)+'px';tip.style.top=py+10+'px'}
@@ -413,6 +414,15 @@ $('wrap').addEventListener('pointerdown',e=>{if(!free||!(spaceMode||e.shiftKey)|
   if(ch.length)saveMany(ch)};
  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)},true);
 $('isp').onclick=()=>setSpace(!spaceMode);
+
+function zoomSet(z,cx,cy){z=Math.max(.25,Math.min(3,Math.round(z*100)/100));if(z===Z||!free)return;const w=$('wrap'),R=w.getBoundingClientRect();if(cx==null){cx=R.left+R.width/2;cy=R.top+R.height/2}
+ const bx=(w.scrollLeft+cx-R.left)/Z,by=(w.scrollTop+cy-R.top)/Z;Z=z;render();w.scrollLeft=bx*Z-(cx-R.left);w.scrollTop=by*Z-(cy-R.top);$('zl').textContent=Math.round(Z*100)+'%';try{localStorage.setItem('wtbZoom',Z)}catch(e){}}
+$('zl').textContent=Math.round(Z*100)+'%';$('zo').onclick=()=>zoomSet(Z/1.2);$('zi').onclick=()=>zoomSet(Z*1.2);$('zl').onclick=()=>zoomSet(1);
+$('wrap').addEventListener('wheel',e=>{if(!free||!(e.ctrlKey||e.metaKey))return;e.preventDefault();zoomSet(Z*Math.exp(-e.deltaY*0.015),e.clientX,e.clientY)},{passive:false});
+const tpt=new Map();let pz=null;const tdist=()=>{const [a,b]=[...tpt.values()];return[Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),(a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2]};
+$('wrap').addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;tpt.set(e.pointerId,e);if(tpt.size===2)pz={d:tdist()[0],z:Z}},true);
+addEventListener('pointermove',e=>{if(!tpt.has(e.pointerId))return;tpt.set(e.pointerId,e);if(pz&&tpt.size===2){const [d,cx,cy]=tdist();zoomSet(pz.z*d/pz.d,cx,cy)}});
+const tpEnd=e=>{tpt.delete(e.pointerId);if(tpt.size<2)pz=null};addEventListener('pointerup',tpEnd);addEventListener('pointercancel',tpEnd);
 
 $('all').dataset.id='';$('mode').onclick=()=>{free=!free;try{localStorage.setItem('wtbFree',free?'1':'0')}catch(e){}render()};
 $('q').oninput=$('sort').onchange=$('hide').onchange=()=>render();
