@@ -51,11 +51,15 @@ textarea{font:inherit;color:inherit;background:var(--soft);border:0;border-radiu
 .drag{opacity:.35}.ob{box-shadow:-5px 0 0 var(--fg)}.oa{box-shadow:5px 0 0 var(--fg)}.oi{outline:3px solid var(--fg);outline-offset:2px}
 li,#tops button,#subs button{cursor:grab}.edit,#tops button,#subs button,#all{user-select:none;-webkit-user-select:none}
 #hint{color:var(--mut);font-size:13px;margin-left:auto}
+#list.free{display:block;position:relative;min-height:320px;border:2px dashed var(--soft);border-radius:26px;margin:20px 0}
+#list.free li{position:absolute;width:200px;touch-action:none;user-select:none;-webkit-user-select:none}
+li.lift{box-shadow:0 18px 40px #0005;scale:1.04;cursor:grabbing;transition:none}#list.free li.lift .edit{cursor:grabbing}
+#mode{background:var(--soft)}
 </style></head><body><main>
 <header><h1>Want to Buy</h1>
 <button type="button" id="all" aria-label="All items" title="All">▦</button><button class="add" id="fab" type="button">+ Add</button></header>
 <p id="t">Loading…</p>
-<nav class="row" id="tops" aria-label="Categories"></nav><nav class="row" id="subs" aria-label="Sub-categories"></nav><div id="tools"></div><div id="bar"><input id="q" type="search" placeholder="Search items" aria-label="Search items"><select id="sort" aria-label="Sort"><option value="manual">Manual order (drag)</option><option value="new">Newest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="name">Name</option></select><label><input type="checkbox" id="hide">Hide bought</label><span id="hint">Drag cards and categories to rearrange</span></div>
+<nav class="row" id="tops" aria-label="Categories"></nav><nav class="row" id="subs" aria-label="Sub-categories"></nav><div id="tools"></div><div id="bar"><input id="q" type="search" placeholder="Search items" aria-label="Search items"><select id="sort" aria-label="Sort"><option value="manual">Manual order (drag)</option><option value="new">Newest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="name">Name</option></select><label><input type="checkbox" id="hide">Hide bought</label><button type="button" id="mode"></button><span id="hint">Drag cards and categories to rearrange</span></div>
 <ul id="list"></ul><p id="s" role="status"></p>
 
 <dialog id="dlg" aria-label="Add"><form id="f"><select class="w" id="cat" aria-label="Category"></select><input class="w" id="n" placeholder="What do you want?" required maxlength="200">
@@ -68,7 +72,8 @@ li,#tops button,#subs button{cursor:grab}.edit,#tops button,#subs button,#all{us
 <dialog id="rdlg" aria-label="Rename category"><form id="rf"><input class="w" id="rn" required maxlength="80" aria-label="Category name"><button class="add w">Save name</button></form></dialog>
 <p><button type="button" id="bk">Back up</button> <button type="button" id="rs">Restore backup</button><input type="file" id="rf2" accept=".json" hidden></p>
 </main><script>
-const $=i=>document.getElementById(i);let dragging=null,curOrder=[],newParent='',items={},col=null,here='';
+const $=i=>document.getElementById(i);let free=true;try{free=localStorage.getItem('wtbFree')!=='0'}catch(e){}
+let dragging=null,curOrder=[],newParent='',items={},col=null,here='';
 function local(){try{items=JSON.parse(localStorage.getItem('wish'))||{}}catch(e){}$('s').textContent='Saved only in this browser.';ready()}
 function ready(){$('add').disabled=$('addc').disabled=false;render()}
 async function save(id,v){
@@ -81,7 +86,7 @@ function inside(id,root){const seen=new Set();while(id&&!seen.has(id)){if(id===r
 function el(t,text){const e=document.createElement(t);if(text!=null)e.textContent=text;return e}
 function go(id){here=id;render()}
 function chain(id){const t=[],seen=new Set();for(let i=id;i&&items[i]&&!seen.has(i);i=parentOf(items[i])){seen.add(i);t.unshift(i)}return t}
-function chip(label,id,on){const k=el('button',label);k.type='button';if(on){k.className='on';k.ariaPressed='true'}k.onclick=()=>go(id);catDnd(k,id);return k}
+function chip(label,id,on){const k=el('button',label);k.type='button';if(on){k.className='on';k.ariaPressed='true'}k.onclick=()=>go(id);k.dataset.id=id;catDnd(k,id);return k}
 const kids=p=>Object.entries(items).filter(([,v])=>v.cat&&parentOf(v)===p).sort((x,y)=>(x[1].ord??x[1].at)-(y[1].ord??y[1].at));
 function render(){
  if(here&&!items[here])here='';
@@ -107,6 +112,9 @@ function render(){
  const shown=a.filter(([,v])=>v.name.toLowerCase().includes(q)&&!($('hide').checked&&v.done)).sort(cmp);
  const plus=el('button','+ Category');plus.type='button';plus.className='plus';plus.onclick=()=>{newParent='';$('nn').value='';$('ndlg').showModal()};$('tops').append(plus);
  if(here){const sub=el('button','+ Sub-category');sub.type='button';sub.onclick=()=>{newParent=here;$('nn').value='';$('ndlg').showModal()};$('tools').prepend(sub)}
+ $('list').className=free?'free':'';$('mode').textContent=free?'✥ Free layout':'▦ Grid layout';
+ $('hint').textContent=free?'Drag cards anywhere, or drop one on a category':'Drag cards to reorder, or drop one on a category';
+ const pl=free?freePlace(shown):{};$('list').style.minHeight=free?Math.max(320,...shown.map(([id])=>pl[id].y+330))+'px':'';
  $('list').replaceChildren(...shown.map(([id,v])=>{
   const li=el('li');
   const c=el('input'),d=el('div',v.name),m=el('small');li.className=v.done?'done':'';
@@ -117,7 +125,7 @@ function render(){
    const k=el('a',(host.startsWith('amzn.')?'amazon':host.split('.')[0])+' ↗');k.href=u;k.title=u;k.target='_blank';k.rel='noopener';shops.append(k)}
   d.append(shops);
   const has=/^data:image\//.test(v.img),p=el(has?'img':'span',has?null:'+ photo');p.className=has?'pic':'pic none';if(has){p.src=v.img;p.alt=v.name}
-  const lab=el('label');c.title='Bought';lab.append(c);const ed=el('button');ed.className='edit';ed.ariaLabel='Edit '+v.name;ed.append(p);ed.onclick=()=>openForm(id);li.append(ed,d,lab);itemDnd(li,id);return li}))}
+  const lab=el('label');c.title='Bought';lab.append(c);const ed=el('button');ed.className='edit';ed.ariaLabel='Edit '+v.name;ed.append(p);ed.onclick=()=>openForm(id);li.append(ed,d,lab);if(free){li.style.left=pl[id].x+'px';li.style.top=pl[id].y+'px';li.style.zIndex=pl[id].z||1;freeDrag(li,id)}else itemDnd(li,id);return li}))}
 async function shrink(file){
  const bmp=await createImageBitmap(file),cv=el('canvas');let size=480,out;
  do{const k=Math.min(1,size/Math.max(bmp.width,bmp.height));cv.width=Math.max(1,bmp.width*k);cv.height=Math.max(1,bmp.height*k);
@@ -130,6 +138,27 @@ function setFile(f){if(!f||!f.type.startsWith('image/'))return false;const t=new
 $('drop').onclick=()=>$('i').click();$('i').onchange=()=>{const f=$('i').files[0];if(f)setFile(f)};
 $('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('i').click()}};
 
+function freePlace(list){const key=here||'all',W=Math.max(220,$('list').clientWidth),colN=Math.max(1,Math.floor((W-10)/220)),out={},placed=[];
+ for(const [id,v] of list){const p=v.pos&&v.pos[key];if(p){out[id]=p;placed.push(p)}}
+ let n=0;for(const [id] of list){if(out[id])continue;
+  for(;;n++){const x=10+(n%colN)*220,y=10+Math.floor(n/colN)*310;if(!placed.some(q=>Math.abs(q.x-x)<205&&Math.abs(q.y-y)<300)){out[id]={x,y,z:1};placed.push(out[id]);n++;break}}}
+ return out}
+const chipAt=ev=>{const n=document.elementFromPoint(ev.clientX,ev.clientY);return n&&n.closest('#tops button:not(.plus),#subs button,#all')};
+function freeDrag(li,id){let sx,sy,ox,oy,moved=false;
+ li.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false}},true);
+ li.querySelectorAll('img,a').forEach(x=>x.draggable=false);
+ li.onpointerdown=e=>{if(e.button||e.target.closest('label,a'))return;moved=false;sx=e.clientX;sy=e.clientY;ox=li.offsetLeft;oy=li.offsetTop;
+  const mv=ev=>{const dx=ev.clientX-sx,dy=ev.clientY-sy;if(!moved&&Math.hypot(dx,dy)<6)return;
+   if(!moved){moved=true;li.classList.add('lift');li.style.pointerEvents='none';li.style.zIndex=99999}
+   li.style.left=Math.max(0,ox+dx)+'px';li.style.top=Math.max(0,oy+dy)+'px';
+   document.querySelectorAll('.oi').forEach(n=>n.classList.remove('oi'));const c=chipAt(ev);if(c)c.classList.add('oi')};
+  const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);li.style.pointerEvents='';
+   if(!moved)return;const c=ev.type==='pointerup'?chipAt(ev):null;clearDrag();
+   if(c){dropOnCat({kind:'item',id},c.dataset.id,'in');render();return}
+   const key=here||'all',W=$('list').clientWidth,z=1+Math.max(1,...Object.values(items).map(w=>w.pos&&w.pos[key]?w.pos[key].z||1:1));
+   const x=Math.round(Math.min(Math.max(0,ox+ev.clientX-sx),Math.max(0,W-200))),y=Math.round(Math.max(0,oy+ev.clientY-sy));
+   saveMany([[id,{...items[id],pos:{...(items[id].pos||{}),[key]:{x,y,z}}}]])};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}}
 const zoneOf=(e,n,mid)=>{const r=n.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;return mid?(x<.25?'before':x>.75?'after':'in'):(x<.5?'before':'after')};
 const clearDrag=()=>document.querySelectorAll('.drag,.ob,.oa,.oi').forEach(n=>n.classList.remove('drag','ob','oa','oi'));
 const mark=(n,z)=>{n.classList.remove('ob','oa','oi');n.classList.add(z==='before'?'ob':z==='after'?'oa':'oi')};
@@ -159,6 +188,7 @@ function itemDnd(li,id){dragSrc(li,id,'item');
 $('all').ondragover=e=>{if(!dragging)return;e.preventDefault();$('all').classList.add('oi')};
 $('all').ondragleave=()=>$('all').classList.remove('oi');
 $('all').ondrop=e=>{if(!dragging)return;e.preventDefault();const d=dragging;dragging=null;clearDrag();dropOnCat(d,'','in')};
+$('all').dataset.id='';$('mode').onclick=()=>{free=!free;try{localStorage.setItem('wtbFree',free?'1':'0')}catch(e){}render()};
 $('q').oninput=$('sort').onchange=$('hide').onchange=()=>render();
 $('nf').onsubmit=e=>{e.preventDefault();const name=$('nn').value.trim();if(!name||$('addc').disabled)return;$('ndlg').close();save('c'+Date.now(),{name,cat:true,at:Date.now(),parent:newParent})};
 function openForm(id){
