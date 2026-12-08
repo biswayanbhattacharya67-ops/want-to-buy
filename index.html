@@ -48,11 +48,14 @@ textarea{font:inherit;color:inherit;background:var(--soft);border:0;border-radiu
 #tops button.plus{align-items:center;justify-content:center;background:none;border:2px dashed var(--mut);color:var(--mut)}
 #drop{background:var(--soft);border:2px dashed var(--mut);border-radius:16px;min-height:110px;display:grid;place-items:center;text-align:center;cursor:pointer;padding:10px;color:var(--mut)}#drop:focus,#drop.on{border-color:var(--fg);color:var(--fg)}
 #pv{max-width:100%;max-height:200px;border-radius:10px;background:#fff}#pt small{display:block;font-weight:500}
+.drag{opacity:.35}.ob{box-shadow:-5px 0 0 var(--fg)}.oa{box-shadow:5px 0 0 var(--fg)}.oi{outline:3px solid var(--fg);outline-offset:2px}
+li,#tops button,#subs button{cursor:grab}.edit,#tops button,#subs button,#all{user-select:none;-webkit-user-select:none}
+#hint{color:var(--mut);font-size:13px;margin-left:auto}
 </style></head><body><main>
 <header><h1>Want to Buy</h1>
 <button type="button" id="all" aria-label="All items" title="All">▦</button><button class="add" id="fab" type="button">+ Add</button></header>
 <p id="t">Loading…</p>
-<nav class="row" id="tops" aria-label="Categories"></nav><nav class="row" id="subs" aria-label="Sub-categories"></nav><div id="tools"></div><div id="bar"><input id="q" type="search" placeholder="Search items" aria-label="Search items"><select id="sort" aria-label="Sort"><option value="new">Newest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="name">Name</option></select><label><input type="checkbox" id="hide">Hide bought</label></div>
+<nav class="row" id="tops" aria-label="Categories"></nav><nav class="row" id="subs" aria-label="Sub-categories"></nav><div id="tools"></div><div id="bar"><input id="q" type="search" placeholder="Search items" aria-label="Search items"><select id="sort" aria-label="Sort"><option value="manual">Manual order (drag)</option><option value="new">Newest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="name">Name</option></select><label><input type="checkbox" id="hide">Hide bought</label><span id="hint">Drag cards and categories to rearrange</span></div>
 <ul id="list"></ul><p id="s" role="status"></p>
 
 <dialog id="dlg" aria-label="Add"><form id="f"><select class="w" id="cat" aria-label="Category"></select><input class="w" id="n" placeholder="What do you want?" required maxlength="200">
@@ -65,7 +68,7 @@ textarea{font:inherit;color:inherit;background:var(--soft);border:0;border-radiu
 <dialog id="rdlg" aria-label="Rename category"><form id="rf"><input class="w" id="rn" required maxlength="80" aria-label="Category name"><button class="add w">Save name</button></form></dialog>
 <p><button type="button" id="bk">Back up</button> <button type="button" id="rs">Restore backup</button><input type="file" id="rf2" accept=".json" hidden></p>
 </main><script>
-const $=i=>document.getElementById(i);let newParent='',items={},col=null,here='';
+const $=i=>document.getElementById(i);let dragging=null,curOrder=[],newParent='',items={},col=null,here='';
 function local(){try{items=JSON.parse(localStorage.getItem('wish'))||{}}catch(e){}$('s').textContent='Saved only in this browser.';ready()}
 function ready(){$('add').disabled=$('addc').disabled=false;render()}
 async function save(id,v){
@@ -78,8 +81,8 @@ function inside(id,root){const seen=new Set();while(id&&!seen.has(id)){if(id===r
 function el(t,text){const e=document.createElement(t);if(text!=null)e.textContent=text;return e}
 function go(id){here=id;render()}
 function chain(id){const t=[],seen=new Set();for(let i=id;i&&items[i]&&!seen.has(i);i=parentOf(items[i])){seen.add(i);t.unshift(i)}return t}
-function chip(label,id,on){const k=el('button',label);k.type='button';if(on){k.className='on';k.ariaPressed='true'}k.onclick=()=>go(id);return k}
-const kids=p=>Object.entries(items).filter(([,v])=>v.cat&&parentOf(v)===p).sort((x,y)=>x[1].at-y[1].at);
+function chip(label,id,on){const k=el('button',label);k.type='button';if(on){k.className='on';k.ariaPressed='true'}k.onclick=()=>go(id);catDnd(k,id);return k}
+const kids=p=>Object.entries(items).filter(([,v])=>v.cat&&parentOf(v)===p).sort((x,y)=>(x[1].ord??x[1].at)-(y[1].ord??y[1].at));
 function render(){
  if(here&&!items[here])here='';
  const trail=chain(here);$('all').className=here?'':'on';
@@ -98,8 +101,10 @@ function render(){
  const a=Object.entries(items).filter(([,v])=>!v.cat&&inside(parentOf(v),here)).sort((x,y)=>!!x[1].done-!!y[1].done||y[1].at-x[1].at);
  const total=a.reduce((s,[,v])=>s+(v.done?0:v.price||0),0);
  $('t').replaceChildren(a.length?'Still to buy':'No items here yet',el('b','₹'+total.toLocaleString('en-IN')));
- const q=$('q').value.trim().toLowerCase(),by={new:(x,y)=>y.at-x.at,low:(x,y)=>(x.price||Infinity)-(y.price||Infinity),high:(x,y)=>(y.price||0)-(x.price||0),name:(x,y)=>x.name.localeCompare(y.name)}[$('sort').value];
- const shown=a.filter(([,v])=>v.name.toLowerCase().includes(q)&&!($('hide').checked&&v.done)).sort((x,y)=>!!x[1].done-!!y[1].done||by(x[1],y[1]));
+ const q=$('q').value.trim().toLowerCase(),by={manual:(x,y)=>(x.ord??-x.at)-(y.ord??-y.at),new:(x,y)=>y.at-x.at,low:(x,y)=>(x.price||Infinity)-(y.price||Infinity),high:(x,y)=>(y.price||0)-(x.price||0),name:(x,y)=>x.name.localeCompare(y.name)}[$('sort').value];
+ const cmp=(x,y)=>$('sort').value==='manual'?by(x[1],y[1]):(!!x[1].done-!!y[1].done||by(x[1],y[1]));
+ curOrder=a.slice().sort(cmp).map(x=>x[0]);
+ const shown=a.filter(([,v])=>v.name.toLowerCase().includes(q)&&!($('hide').checked&&v.done)).sort(cmp);
  const plus=el('button','+ Category');plus.type='button';plus.className='plus';plus.onclick=()=>{newParent='';$('nn').value='';$('ndlg').showModal()};$('tops').append(plus);
  if(here){const sub=el('button','+ Sub-category');sub.type='button';sub.onclick=()=>{newParent=here;$('nn').value='';$('ndlg').showModal()};$('tools').prepend(sub)}
  $('list').replaceChildren(...shown.map(([id,v])=>{
@@ -112,7 +117,7 @@ function render(){
    const k=el('a',(host.startsWith('amzn.')?'amazon':host.split('.')[0])+' ↗');k.href=u;k.title=u;k.target='_blank';k.rel='noopener';shops.append(k)}
   d.append(shops);
   const has=/^data:image\//.test(v.img),p=el(has?'img':'span',has?null:'+ photo');p.className=has?'pic':'pic none';if(has){p.src=v.img;p.alt=v.name}
-  const lab=el('label');c.title='Bought';lab.append(c);const ed=el('button');ed.className='edit';ed.ariaLabel='Edit '+v.name;ed.append(p);ed.onclick=()=>openForm(id);li.append(ed,d,lab);return li}))}
+  const lab=el('label');c.title='Bought';lab.append(c);const ed=el('button');ed.className='edit';ed.ariaLabel='Edit '+v.name;ed.append(p);ed.onclick=()=>openForm(id);li.append(ed,d,lab);itemDnd(li,id);return li}))}
 async function shrink(file){
  const bmp=await createImageBitmap(file),cv=el('canvas');let size=480,out;
  do{const k=Math.min(1,size/Math.max(bmp.width,bmp.height));cv.width=Math.max(1,bmp.width*k);cv.height=Math.max(1,bmp.height*k);
@@ -125,6 +130,35 @@ function setFile(f){if(!f||!f.type.startsWith('image/'))return false;const t=new
 $('drop').onclick=()=>$('i').click();$('i').onchange=()=>{const f=$('i').files[0];if(f)setFile(f)};
 $('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('i').click()}};
 
+const zoneOf=(e,n,mid)=>{const r=n.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;return mid?(x<.25?'before':x>.75?'after':'in'):(x<.5?'before':'after')};
+const clearDrag=()=>document.querySelectorAll('.drag,.ob,.oa,.oi').forEach(n=>n.classList.remove('drag','ob','oa','oi'));
+const mark=(n,z)=>{n.classList.remove('ob','oa','oi');n.classList.add(z==='before'?'ob':z==='after'?'oa':'oi')};
+function dragSrc(n,id,kind){n.draggable=true;n.querySelectorAll('a,img').forEach(x=>x.draggable=false);
+ n.ondragstart=e=>{dragging={id,kind};e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move';setTimeout(()=>n.classList.add('drag'))};
+ n.ondragend=()=>{dragging=null;clearDrag()}}
+async function saveMany(ch){for(const [id,v] of ch)items[id]=v;render();
+ try{if(col)await Promise.all(ch.map(([id,v])=>col.doc(id).set(v)));else localStorage.setItem('wish',JSON.stringify(items))}catch(e){$('s').textContent='Could not save that change.'}}
+function reorderItems(d,t,after){const ids=curOrder.filter(i=>i!==d);ids.splice(ids.indexOf(t)+(after?1:0),0,d);
+ $('sort').value='manual';saveMany(ids.map((id,n)=>[id,{...items[id],ord:n}]).filter(([id,v])=>items[id].ord!==v.ord))}
+function dropOnCat(d,t,z){
+ if(d.kind==='item'){const v=items[d.id];if(v&&parentOf(v)!==t)saveMany([[d.id,{...v,parent:t}]]);return}
+ const v=items[d.id];if(!v||d.id===t)return;
+ if(t===''){saveMany([[d.id,{...v,parent:'',ord:Date.now()}]]);return}
+ if(z==='in'){if(inside(t,d.id))return;saveMany([[d.id,{...v,parent:t,ord:Date.now()}]]);return}
+ const tp=parentOf(items[t]);if(tp&&inside(tp,d.id))return;
+ const ids=kids(tp).map(x=>x[0]).filter(i=>i!==d.id);ids.splice(ids.indexOf(t)+(z==='after'?1:0),0,d.id);
+ saveMany(ids.map((id,n)=>[id,{...items[id],ord:n,...(id===d.id?{parent:tp}:{})}]))}
+function catDnd(k,id){dragSrc(k,id,'cat');
+ k.ondragover=e=>{if(!dragging||dragging.id===id)return;e.preventDefault();e.dataTransfer.dropEffect='move';mark(k,dragging.kind==='item'?'in':zoneOf(e,k,true))};
+ k.ondragleave=()=>k.classList.remove('ob','oa','oi');
+ k.ondrop=e=>{if(!dragging)return;e.preventDefault();const d=dragging,z=d.kind==='item'?'in':zoneOf(e,k,true);dragging=null;clearDrag();dropOnCat(d,id,z)}}
+function itemDnd(li,id){dragSrc(li,id,'item');
+ li.ondragover=e=>{if(!dragging||dragging.kind!=='item'||dragging.id===id)return;e.preventDefault();e.dataTransfer.dropEffect='move';mark(li,zoneOf(e,li,false))};
+ li.ondragleave=e=>{if(!li.contains(e.relatedTarget))li.classList.remove('ob','oa')};
+ li.ondrop=e=>{if(!dragging||dragging.kind!=='item')return;e.preventDefault();const d=dragging.id,z=zoneOf(e,li,false);dragging=null;clearDrag();reorderItems(d,id,z==='after')}}
+$('all').ondragover=e=>{if(!dragging)return;e.preventDefault();$('all').classList.add('oi')};
+$('all').ondragleave=()=>$('all').classList.remove('oi');
+$('all').ondrop=e=>{if(!dragging)return;e.preventDefault();const d=dragging;dragging=null;clearDrag();dropOnCat(d,'','in')};
 $('q').oninput=$('sort').onchange=$('hide').onchange=()=>render();
 $('nf').onsubmit=e=>{e.preventDefault();const name=$('nn').value.trim();if(!name||$('addc').disabled)return;$('ndlg').close();save('c'+Date.now(),{name,cat:true,at:Date.now(),parent:newParent})};
 function openForm(id){
