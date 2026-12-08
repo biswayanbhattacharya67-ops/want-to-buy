@@ -77,17 +77,18 @@ li.obj .rz.se{right:-9px;bottom:-9px;background:#2f6fed;border-color:#fff}
 #isp.on{background:var(--lime);color:#111;box-shadow:0 0 0 2px #111}#wrap.space,#wrap.space *{cursor:crosshair!important}
 .spg{position:absolute;pointer-events:none;z-index:99998;border:0 dashed #2f6fed}.spg.v{left:0;right:0;border-top-width:2px}.spg.h{top:0;bottom:0;border-left-width:2px}
 .spt{position:absolute;z-index:99999;background:#2f6fed;color:#fff;font-size:12px;padding:3px 8px;border-radius:10px;pointer-events:none}
+.ep{position:absolute;top:50%;margin-top:-8px;width:16px;height:16px;border-radius:50%;background:#2f6fed;border:2px solid #fff;cursor:crosshair;z-index:3;display:none}li.obj.sel .ep{display:block}.ep.a{left:-9px}.ep.b{right:-9px}
 </style></head><body><main>
 <header><h1>Want to Buy</h1>
 <button type="button" id="all" aria-label="All items" title="All">▦</button><button class="add" id="fab" type="button">+ Add</button></header>
 <p id="t">Loading…</p>
 <nav class="row" id="tops" aria-label="Categories"></nav><nav class="row" id="subs" aria-label="Sub-categories"></nav><div id="tools"></div><div id="bar"><input id="q" type="search" placeholder="Search items" aria-label="Search items"><select id="sort" aria-label="Sort"><option value="manual">Manual order (drag)</option><option value="new">Newest</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="name">Name</option></select><label><input type="checkbox" id="hide">Hide bought</label><button type="button" id="mode"></button><span id="hint">Drag cards and categories to rearrange</span></div>
 <div id="board" hidden><span class="grp"><b>Insert</b></span>
-<button type="button" data-add="text">T Text box</button><button type="button" data-add="rect">▭ Rectangle</button><button type="button" data-add="round">▢ Rounded</button><button type="button" data-add="ellipse">◯ Ellipse</button><button type="button" data-add="sticky">🗒 Sticky note</button><button type="button" data-add="line">╱ Line</button><button type="button" data-add="arrow">➜ Arrow</button>
+<button type="button" data-add="text">T Text box</button><button type="button" data-add="rect">▭ Rectangle</button><button type="button" data-add="round">▢ Rounded</button><button type="button" data-add="ellipse">◯ Ellipse</button><button type="button" data-add="sticky">🗒 Sticky note</button><button type="button" data-add="line">╱ Line</button><button type="button" data-add="arrow">➜ Arrow</button><button type="button" data-add="vline">│ Vertical line</button><button type="button" data-add="varrow">⬇ Vertical arrow</button>
 <span class="grp sep"><b>Board</b></span><button type="button" id="isp" title="Shortcut: hold Shift and drag anywhere on the board. Or click, then drag down or right to push everything after it away (drag up/left to close gaps)">⇳ Insert space</button><button type="button" id="bw">↔ Wider</button><button type="button" id="bh">↕ Taller</button>
 <span id="sel" hidden></span></div>
 <div id="wrap"><ul id="list"></ul></div><p id="s" role="status"></p>
-<p><small id="ver" style="color:var(--mut)">Version 15 · board with shapes and text</small></p>
+<p><small id="ver" style="color:var(--mut)">Version 16 · board with shapes and text</small></p>
 
 <dialog id="dlg" aria-label="Add"><form id="f"><select class="w" id="cat" aria-label="Category"></select><input class="w" id="n" placeholder="What do you want?" required maxlength="200">
 <textarea class="w" id="l" rows="3" aria-label="Buy links" placeholder="Buy links (optional), one per line"></textarea><input id="p" type="number" min="0" step="any" placeholder="₹ Price">
@@ -231,17 +232,31 @@ function objNode(id,o){const li=el('li');li.className='obj'+(o.type==='text'?' t
   t.className='txt';t.style.fontSize=(o.fs||16)+'px';t.style.color=o.color||(fill==='#111210'?'#fff':fill==='transparent'?'var(--fg)':'#111210');
   sh.append(t);li.append(sh);li.addEventListener('dblclick',e=>{e.stopPropagation();startEdit(id,t)});
   if(pendingEdit===id){pendingEdit='';setTimeout(()=>startEdit(id,t),0)}}
- const rz=el('span');rz.className='rz se';rz.onpointerdown=e=>objResize(e,li,id);const rot=el('span');rot.className='rot';rot.onpointerdown=e=>objRotate(e,li,id);li.append(rz,rot);
+ const rot=el('span');rot.className='rot';rot.onpointerdown=e=>objRotate(e,li,id);li.append(rot);
+ if(o.type==='line'||o.type==='arrow'){for(const sd of ['a','b']){const ep=el('span');ep.className='ep '+sd;ep.onpointerdown=e=>lineEnd(e,li,id,sd);li.append(ep)}}else{const rz=el('span');rz.className='rz se';rz.onpointerdown=e=>objResize(e,li,id);li.append(rz)}
  freeMove(li,id,true);return li}
+
+function lineEnd(e,li,id,side){e.preventDefault();e.stopPropagation();const o=items[id],L=$('list'),th=(o.rot||0)*Math.PI/180,cx=o.x+o.w/2,cy=o.y+o.h/2,hx=Math.cos(th)*o.w/2,hy=Math.sin(th)*o.w/2;
+ const F=side==='a'?{x:cx+hx,y:cy+hy}:{x:cx-hx,y:cy-hy};let st={x:o.x,y:o.y,w:o.w,rot:o.rot||0};document.body.style.userSelect='none';
+ const mv=ev=>{const R=L.getBoundingClientRect();let mx=ev.clientX-R.left,my=ev.clientY-R.top;
+  if(ev.shiftKey){const a=Math.round(Math.atan2(my-F.y,mx-F.x)/(Math.PI/12))*(Math.PI/12),d=Math.hypot(mx-F.x,my-F.y);mx=F.x+d*Math.cos(a);my=F.y+d*Math.sin(a)}
+  const len=Math.max(20,Math.hypot(mx-F.x,my-F.y)),ang=side==='b'?Math.atan2(my-F.y,mx-F.x):Math.atan2(F.y-my,F.x-mx),ncx=(F.x+mx)/2,ncy=(F.y+my)/2;
+  st={x:Math.round(ncx-len/2),y:Math.round(ncy-o.h/2),w:Math.round(len),rot:Math.round(((ang*180/Math.PI)%360+360)%360*10)/10};
+  Object.assign(li.style,{left:st.x+'px',top:st.y+'px',width:st.w+'px'});li.style.rotate=st.rot+'deg';growTo(Math.max(mx,F.x)+120,Math.max(my,F.y)+60)};
+ const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);document.body.style.userSelect='';save(id,{...items[id],...st})};
+ addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
+let clip=null;
+function copyObj(){const o=items[selId];if(o&&o.obj&&o.type!=='view')clip={...o}}
+function pasteObj(){if(!clip)return;const key=here||'all',id='o'+Date.now(),n=(clip.n||0)+1;clip.n=n;selId=id;save(id,{...clip,n:undefined,view:key,x:clip.x+24*n,y:clip.y+24*n,z:topZ(key),at:Date.now()})}
 function select(id){selId=id;document.querySelectorAll('#list li.obj').forEach(n=>n.classList.toggle('sel',n.dataset.id===id));renderTools()}
 function startEdit(id,t){select(id);try{t.contentEditable='plaintext-only'}catch(e){t.contentEditable='true'}t.style.cursor='text';t.focus();
  const r=document.createRange();r.selectNodeContents(t);const sl=getSelection();sl.removeAllRanges();sl.addRange(r);
  const done=()=>{t.removeEventListener('blur',done);t.contentEditable='false';const o=items[id];if(!o)return;const txt=t.innerText.replace(/\s+$/,'');
   if(o.type==='text'&&!txt){selId='';save(id,null);return}if(txt!==(o.text||''))save(id,{...o,text:txt})};
  t.addEventListener('blur',done);t.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();t.blur()}}}
-function addObj(type){const key=here||'all',d=DEF[type],wr=$('wrap');
+function addObj(t0){const key=here||'all',vert=t0[0]==='v',type=vert?t0.slice(1):t0,d=DEF[type],wr=$('wrap');
  const x=Math.max(10,Math.round(wr.scrollLeft+wr.clientWidth/2-d.w/2)),y=Math.max(10,Math.round(wr.scrollTop+wr.clientHeight/2-d.h/2)),id='o'+Date.now();
- const o={obj:true,type,name:'',view:key,x,y,w:d.w,h:d.h,rot:0,z:topZ(key),at:Date.now()};if(d.fs)o.fs=d.fs;if(d.fill)o.fill=d.fill;
+ const o={obj:true,type,name:'',view:key,x,y,w:d.w,h:d.h,rot:vert?90:0,z:topZ(key),at:Date.now()};if(d.fs)o.fs=d.fs;if(d.fill)o.fill=d.fill;
  selId=id;if(type!=='line'&&type!=='arrow')pendingEdit=id;save(id,o)}
 function renderTools(){const box=$('sel'),o=items[selId];if(!o||!o.obj||o.type==='view'){box.hidden=true;box.replaceChildren();return}box.hidden=false;
  const line=o.type==='line'||o.type==='arrow',parts=[],upd=p=>save(selId,{...items[selId],...p});
@@ -351,7 +366,7 @@ document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>addObj(b.datase
 $('bw').onclick=()=>setSize(here||'all',{w:$('list').offsetWidth+400});$('bh').onclick=()=>setSize(here||'all',{h:$('list').offsetHeight+400});
 $('wrap').addEventListener('pointerdown',e=>{if(e.target===$('list')||e.target===$('wrap'))select('')});
 addEventListener('keydown',e=>{if(!free||$('dlg').open||e.target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
- if(e.key==='Escape'&&spaceMode){setSpace(false);return}if(e.key==='Delete'&&selId){const id=selId;selId='';save(id,null)}else if(e.key==='Escape')select('')});
+ if(e.key==='Escape'&&spaceMode){setSpace(false);return}if((e.ctrlKey||e.metaKey)&&/^[cvd]$/i.test(e.key)){const k=e.key.toLowerCase();if(k==='c')copyObj();else if(k==='v'){e.preventDefault();pasteObj()}else{e.preventDefault();copyObj();pasteObj()}return}if(e.key==='Delete'&&selId){const id=selId;selId='';save(id,null)}else if(e.key==='Escape')select('')});
 let spaceMode=false;
 function setSpace(on){spaceMode=on;$('isp').classList.toggle('on',on);$('wrap').classList.toggle('space',on);if(on)select('')}
 $('wrap').addEventListener('pointerdown',e=>{if(!free||!(spaceMode||e.shiftKey)||e.button||e.target.closest('#gw,#gh'))return;e.preventDefault();e.stopPropagation();
