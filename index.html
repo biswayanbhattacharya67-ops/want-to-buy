@@ -88,6 +88,8 @@ li.obj.t:hover .sh{border-color:var(--mut)}li.obj.t.editing .sh{border:2px solid
 li.msel{outline:2px solid #2f6fed;outline-offset:3px}.mq{position:absolute;border:1.5px solid #2f6fed;background:#2f6fed22;z-index:99997;pointer-events:none}
 .gd{position:absolute;z-index:99996;pointer-events:none;background:#ff2d9a}
 li.obj .rz{background:#2f6fed;border-color:#fff;width:14px;height:14px}li.obj .rz.se{right:-9px;bottom:-9px;cursor:nwse-resize}li.obj .rz.sw{left:-9px;bottom:-9px;cursor:nesw-resize}li.obj .rz.ne{right:-9px;top:-9px;bottom:auto;cursor:nesw-resize}li.obj .rz.nw{left:-9px;top:-9px;bottom:auto;cursor:nwse-resize}
+.hit{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+li.obj.clear,li.obj.clear .sh{pointer-events:none}li.obj.clear .rz,li.obj.clear .rot,li.obj.clear .mvh{pointer-events:auto}
 </style></head><body><main>
 <header><h1>Want to Buy</h1>
 <button type="button" id="all" aria-label="All items" title="All">▦</button><button class="add" id="fab" type="button">+ Add</button></header>
@@ -98,7 +100,7 @@ li.obj .rz{background:#2f6fed;border-color:#fff;width:14px;height:14px}li.obj .r
 <span class="grp sep"><b>Zoom</b></span><button type="button" id="zo" title="Zoom out">−</button><button type="button" id="zl" title="Reset to 100%. Pinch or Ctrl+scroll also zooms">100%</button><button type="button" id="zi" title="Zoom in">＋</button><span class="grp sep"><b>Board</b></span><button type="button" id="isp" title="Shortcut: hold Shift and drag anywhere on the board. Or click, then drag down or right to push everything after it away (drag up/left to close gaps)">⇳ Insert space</button><button type="button" id="bw">↔ Wider</button><button type="button" id="bh">↕ Taller</button>
 <span id="sel" hidden></span><span id="tip" class="grp" style="color:#2f6fed"></span></div>
 <div id="wrap"><ul id="list"></ul></div><p id="s" role="status"></p>
-<p><small id="ver" style="color:var(--mut)">Version 22 · board with shapes and text</small></p>
+<p><small id="ver" style="color:var(--mut)">Version 23 · board with shapes and text</small></p>
 
 <dialog id="dlg" aria-label="Add"><form id="f"><select class="w" id="cat" aria-label="Category"></select><input class="w" id="n" placeholder="What do you want?" required maxlength="200">
 <textarea class="w" id="l" rows="3" aria-label="Buy links" placeholder="Buy links (optional), one per line"></textarea><input id="p" type="number" min="0" step="any" placeholder="₹ Price">
@@ -248,7 +250,10 @@ function objNode(id,o){const li=el('li');li.className='obj'+(o.type==='text'?' t
   sh.style.borderRadius={round:'26px',ellipse:'50%',rect:'6px',sticky:'4px',text:'6px'}[o.type]||'6px';
   if(o.type==='sticky'){sh.style.border='0';sh.style.boxShadow='0 8px 18px #0003'}
   t.className='txt';t.style.fontSize=(o.fs||16)+'px';t.style.fontWeight=o.b?800:(o.type==='text'?500:600);if(o.i)t.style.fontStyle='italic';t.style.textAlign=o.al||(o.type==='text'?'left':'center');t.style.color=o.color||(fill==='#111210'?'#fff':fill==='transparent'?'var(--fg)':'#111210');
-  sh.append(t);li.append(sh);li.addEventListener('dblclick',e=>{e.stopPropagation();startEdit(id,t)});
+  sh.append(t);li.append(sh);
+  if(fill==='transparent'&&(o.type==='rect'||o.type==='round'||o.type==='ellipse')){li.classList.add('clear');const NS='http://www.w3.org/2000/svg',sv=document.createElementNS(NS,'svg'),sp=document.createElementNS(NS,o.type==='ellipse'?'ellipse':'rect');
+   sv.setAttribute('class','hit');if(o.type==='ellipse'){sp.setAttribute('cx','50%');sp.setAttribute('cy','50%');sp.setAttribute('rx','50%');sp.setAttribute('ry','50%')}else{sp.setAttribute('width','100%');sp.setAttribute('height','100%');sp.setAttribute('rx',o.type==='round'?26:6)}
+   sp.style.cssText='fill:none;stroke:transparent;stroke-width:16px;pointer-events:stroke';sv.append(sp);li.append(sv)}li.addEventListener('dblclick',e=>{e.stopPropagation();startEdit(id,t)});
   li.addEventListener('click',e=>{const d=li._drag;li._drag=false;if(d||!li._wasSel||e.target.closest('.rz,.rot,.mvh')||li.classList.contains('editing'))return;startEdit(id,t)});
   if(pendingEdit===id){pendingEdit='';setTimeout(()=>startEdit(id,t),0)}}
  const rot=el('span');rot.className='rot';rot.onpointerdown=e=>objRotate(e,li,id);li.append(rot);
